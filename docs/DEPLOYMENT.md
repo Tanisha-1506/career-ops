@@ -1,39 +1,33 @@
-# Career Ops — Deployment & Environment Guide (`docs/DEPLOYMENT.md`)
+# CareerOps 2.0 — Deployment & Environment Guide (`docs/DEPLOYMENT.md`)
 
-## 1. Local Setup & Verification
-1. Ensure **Node.js 20+ (LTS)** and **npm 10+** are installed.
-2. Clone the repository and install dependencies:
-   ```bash
-   npm install
-   ```
-3. Copy `.env.example` to `.env.local` and configure your server-side Google AI Studio key:
-   ```env
-   GEMINI_API_KEY=your_google_ai_studio_api_key_here
-   GEMINI_MODEL=gemini-2.5-flash
-   ENABLE_GEMINI_SEARCH_GROUNDING=true
-   AI_RATE_LIMIT_RPM=20
-   ```
-4. Run verification checks:
-   ```bash
-   npm run typecheck
-   npm test
-   npm run build
-   npm start
-   ```
-5. Open `http://localhost:3000` and verify `/settings` reports `Verified (gemini-2.5-flash)`.
+## 1. Live Deployment Target
+- **Production URL:** https://career-ops-jakx.vercel.app/
+- **GitHub Repository:** https://github.com/Tanisha-1506/career-ops.git (single branch: `main`, public, `< 1 MB`)
+- **Hosting Platform:** Vercel Hobby (Free Tier)
 
-## 2. Recommended Free Public Hosting (Vercel Hobby Tier)
-Vercel's free Hobby tier natively supports Next.js 15 App Router server route handlers (`/api/ai/*`), server-only environment secrets, and zero-cost HTTPS hosting without enabling paid billing:
+## 2. Local Build & Verification
+```bash
+npm install
+cp .env.example .env.local   # Optional: set GEMINI_API_KEY for live Gemini calls
+npm run typecheck
+npm run lint
+npm run test:coverage
+npm run build
+npm start
+```
 
-1. Push the repository to a public GitHub repo (e.g., `https://github.com/Tanisha-1506/career-ops`).
-2. Import the GitHub repository on [vercel.com/new](https://vercel.com/new) (Hobby — Free).
-3. In **Environment Variables**, add:
-   - `GEMINI_API_KEY` = *(your Google AI Studio free-tier API key)*
+## 3. Enabling Live Gemini AI on Vercel (`career-ops-jakx.vercel.app`)
+CareerOps works out of the box using its **Deterministic Offline Intelligence Engine** when no API key is configured. To activate live Google Gemini synthesis on Vercel:
+1. Obtain a free API key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. Open your Vercel Dashboard → Project **`career-ops`** → **Settings → Environment Variables**.
+3. Add (for **Production** and **Preview**):
+   - `GEMINI_API_KEY` = `<your_google_ai_studio_key>`
    - `ENABLE_GEMINI_SEARCH_GROUNDING` = `true`
    - `AI_RATE_LIMIT_RPM` = `20`
-4. Click **Deploy** and verify `/api/ai/status` and a full live student journey in an incognito browser session.
+4. Redeploy the latest `main` deployment and confirm `GET /api/ai/status` (or `/settings`) reports `configured: true, verifiedLive: true`.
 
-## 3. Security Pre-Push Checklist
-- `.env` and `.env.*` (except `.env.example`) are excluded via `.gitignore`.
-- Secret API keys exist only in server-side environment variables (`process.env.GEMINI_API_KEY`), never in `NEXT_PUBLIC_*` variables or client bundles.
-- Digital Twin profile data stays inside each visitor's own browser IndexedDB, ensuring zero cross-user data leakage on a public demo URL.
+## 4. Competition Pre-Push Checklist
+- Single branch (`main`) only — zero extra local or remote branches.
+- Total repository size `< 8 MB` internal safety target (`< 10 MB` hard competition limit).
+- Zero `.env*` secrets, `node_modules`, `.next`, or `.cache` build artifacts tracked in Git.
+- Respect the stricter **2-attempt** PromptWars submission limit.

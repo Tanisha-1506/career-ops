@@ -25,6 +25,14 @@ Module._resolveFilename = function (request, parent, isMain, options) {
   return origResolveFilename.call(this, request, parent, isMain, options);
 };
 
-// Execute compiled test suite via Node's built-in test runner
-const compiledTestFile = path.join(outDir, "tests", "career-ops.test.js");
-await import(new URL(`file:///${compiledTestFile.replace(/\\/g, "/")}`).href);
+// Execute all compiled *.test.js files in tests/
+const testsDir = path.join(outDir, "tests");
+const testFiles = fs
+  .readdirSync(testsDir)
+  .filter((f) => f.endsWith(".test.js"))
+  .sort();
+
+for (const file of testFiles) {
+  const fullPath = path.join(testsDir, file);
+  await import(new URL(`file:///${fullPath.replace(/\\/g, "/")}`).href);
+}

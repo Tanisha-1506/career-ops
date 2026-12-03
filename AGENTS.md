@@ -1,22 +1,22 @@
-# AGENTS.md — Career Ops Agent Architecture & Engineering Rules
+# AGENTS.md — CareerOps 2.0 Agent Architecture & Engineering Guardrails
 
-## 1. Central Orchestrator & Specialised Capabilities (`src/lib/ai/orchestrator.ts`)
-Career Ops uses a single server-side Gemini orchestrator coordinating five prompt-driven specialist capabilities validated against Zod schemas (`src/lib/validation/schemas.ts`):
+## 1. Hybrid Intelligence Model
+CareerOps combines a **server-side Gemini AI Orchestrator** (`src/lib/ai/orchestrator.ts`) with a **pure Deterministic Career Intelligence & Rule Engine** (`src/lib/domain/*` + `src/lib/knowledge/career-kb.ts`):
 
-1. **Career Analyst (`orchestrateFollowUpQuestions`, `orchestrateCareerDiscovery`)**
-   - Generates optional 1–2 non-repetitive clarification questions when assessment inputs are ambiguous.
-   - Generates 3–5 multi-domain career recommendations with explicit heuristic suitability bands (`strong_alignment`, `promising_fit`, `worth_exploring`), contributing factors, prerequisites, skill gaps, trade-offs, uncertainties, and low-risk exploration steps.
-2. **Roadmap Architect (`orchestrateRoadmapGeneration`)**
-   - Constructs a phased, prerequisite-linked roadmap sized to the student's stated weekly hours and learning budget.
-3. **Plan Reviewer (`orchestrateRoadmapRevision`)**
-   - Generates non-destructive `RoadmapRevisionProposal` objects whenever study time, goals, constraints, or opportunity preparation needs change. Never mutates an active roadmap directly.
-4. **Opportunity Analyst (`orchestrateOpportunityReadiness` + `searchGroundedOpportunities`)**
-   - Combines optional Gemini Google Search grounding (`tools: [{ google_search: {} }]`) with a curated catalogue of verified official portals and deterministic eligibility filtering.
-5. **Career Coach (`orchestrateWeeklyPlan`, `orchestrateMentorChat`)**
-   - Produces weekly action plans deterministically capped to `weeklyHoursAvailable` and context-aware coaching grounded in the student's Career Digital Twin.
+1. **Career Analyst (`orchestrateFollowUpQuestions`, `orchestrateCareerDiscovery` / `generateDeterministicRecommendations`)**
+   - Generates 1–2 non-repetitive clarification questions when onboarding inputs are ambiguous.
+   - Synthesises 3–5 multi-domain pathways with heuristic alignment bands (`strong_alignment`, `promising_fit`, `worth_exploring`), explicit non-aptitude disclaimers, prerequisites, skill gaps, trade-offs, uncertainties, and primary curriculum source links.
+2. **Roadmap Architect (`orchestrateRoadmapGeneration` / `generateDeterministicRoadmap`)**
+   - Builds phased, prerequisite-linked roadmaps validated as a strict Directed Acyclic Graph (`validateRoadmapGraph`) and sized to `weeklyHoursAvailable` (including `0h/week` exam pauses).
+3. **Plan Reviewer (`orchestrateRoadmapRevision` / `generateDeterministicRevisionProposal`)**
+   - Creates non-destructive `RoadmapRevisionProposal` diffs when study hours, exam schedules, career goals, or opportunity prep needs change. Never mutates an active roadmap without student approval.
+4. **Opportunity Analyst (`orchestrateOpportunityReadiness` + `searchGroundedOpportunities` / `evaluateDeterministicOpportunityReadiness`)**
+   - Evaluates stage/location eligibility deterministically (`eligible`, `ineligible`, `unknown`), distinguishes `recurring_opportunity`, `reference_portal`, and `demo_sample` records, and optionally enriches with HTTPS-verified Gemini Google Search grounding.
+5. **Career Coach (`orchestrateWeeklyPlan`, `orchestrateMentorChat` / `buildDeterministicWeeklyPlan`, `generateDeterministicMentorReply`)**
+   - Packs priority-ranked weekly tasks within `weeklyHoursAvailable` without silent task truncation, exports RFC 5545 `.ics` schedules skipping blocked exam dates, and delivers Digital Twin-grounded coaching.
 
-## 2. Non-Negotiable Engineering Guardrails
-- **Server-Only Credentials:** `GEMINI_API_KEY` is read exclusively in `src/lib/ai/gemini-client.ts` on the server and never exposed to client bundles.
-- **Dynamic Model Discovery:** Accessible `generateContent` models are verified via `GET /v1beta/models` rather than hardcoded assumptions.
-- **Deterministic Authority:** Progress percentages, milestone locking/unlocking, weekly hour caps, eligibility checks, and revision version history are enforced deterministically in `src/lib/domain/career-engine.ts`.
-- **Zero-Hallucination Provenance:** Every AI artifact carries an explicit `sourceMode` (`live_gemini` vs `offline_demo_fallback`), and every opportunity carries `verificationStatus` (`verified_official_portal`, `live_search_unverified_details`, or `curated_demo_sample`) with unknown deadlines kept strictly `"unknown"`.
+## 2. Non-Negotiable Engineering Rules
+- **Server-Only Credentials:** `GEMINI_API_KEY` is accessed only in `src/lib/ai/gemini-client.ts` on the server.
+- **Verified Model Resolution:** `resolveAccessibleGeminiModel()` queries `GET /v1beta/models` and throws `NO_VERIFIED_MODEL` if zero `generateContent`-capable Gemini models are returned—never substituting an unverified hardcoded model name.
+- **Deterministic Authority:** DAG cycle checks, milestone lock/unlock state, completion percentages, `0` remaining weeks on completion, weekly hour caps, Scenario Lab counterfactuals, and revision archiving (`roadmapVersions[]`) are enforced deterministically.
+- **Honest Provenance:** Every generated artifact records `sourceMode` (`"live_gemini"` | `"deterministic_offline"` | `"offline_demo_fallback"`). Offline outputs are never disguised as live LLM responses.

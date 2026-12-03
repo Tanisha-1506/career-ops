@@ -1,53 +1,27 @@
-# Career Ops — Implementation Plan & Acceptance Criteria
+# CareerOps 2.0 — Implementation Plan & Completed Milestones (`docs/IMPLEMENTATION_PLAN.md`)
 
-**Target Code-Complete:** 21:35 IST, Dec 3, 2026 (reserving 25 minutes for live verification, GitHub push, deployment, and submission buffer before 22:00 IST).
+## Phase 1: Read-Only Audit & Defect Reproduction (Completed)
+- [x] Audited repository structure, size (`< 0.7 MB`), branch (`main`), live deployment (`https://career-ops-jakx.vercel.app/`), and competition rules (`< 10 MB`, single branch, max 2 attempts).
+- [x] Identified and catalogued 11 concrete engineering gaps across DAG validation, weekly task truncation, `0h/week` study pauses, unverified fallback model string, URL SSRF checks, prompt-injection delimiter stripping, and WCAG contrast.
 
-## Phase 1: Environment Verification & Architecture (Completed — 20:21 IST)
-- [x] Inspect workspace, Git config, environment variables, and installed CLIs.
-- [x] Provision portable Node.js v22.14.0 LTS + npm 10.9.2.
-- [x] Establish modular Next.js 15 App Router + TypeScript + Tailwind CSS + Zod + IndexedDB + Node.js `node:test` stack.
+## Phase 2: Domain Engine, DAG Validator, Scheduler, Scenario Lab & Knowledge Base (Completed)
+- [x] Implemented `src/lib/domain/roadmap-validator.ts` (3-color DFS cycle detection, duplicate ID & unknown prerequisite rejection).
+- [x] Upgraded `src/lib/domain/career-engine.ts` (`0` remaining weeks when complete, `0h/week` pause support, missing prerequisite lookup, context-mismatch alerts).
+- [x] Implemented `src/lib/domain/weekly-scheduler.ts` (priority sorting, Sprint Part 1 split, `0h/week` pause, RFC 5545 `.ics` export skipping `unavailableDates`).
+- [x] Implemented `src/lib/domain/scenario-lab.ts` (counterfactual schedule, pause, budget, and career-switch simulator).
+- [x] Created `src/lib/knowledge/career-kb.ts` (10 primary-source pathways across Class 10 streams & college domains) and `src/lib/domain/intelligence.ts` (Deterministic Offline Intelligence Engine).
 
-## Phase 2: Domain Models, Schemas, Digital Twin & Deterministic Logic
-**Acceptance Criteria:**
-- Strict Zod schemas (`src/lib/validation/schemas.ts`) for Student Profile, Assessment, Career Recommendations, Roadmaps, Milestones, Tasks, Weekly Plans, Opportunity Matches, Mentor Responses, and Plan Revisions.
-- Deterministic business logic (`src/lib/domain/`): progress percentages, prerequisite dependency checking, weekly hour allocation within stated student availability, deterministic eligibility filtering (`eligible` | `ineligible` | `unknown`), and roadmap diff calculation.
-- Persistent Career Digital Twin (`src/lib/db/twin-store.ts`) backed by IndexedDB with multi-profile session isolation (Guest, Demo Second-Year Engineering Student, Custom Profiles), inspect/edit/export/delete controls, and clear local-persistence disclosure.
+## Phase 3: Security, AI Reliability & Digital Twin v2 Hardening (Completed)
+- [x] Added CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, and `Permissions-Policy` in `next.config.mjs` + `SECURITY.md`.
+- [x] Hardened `src/lib/security/guardrails.ts` (2,000-key rate-limit cap, NFKC/zero-width/bidi/delimiter prompt-injection filter, HTTPS-only private-IP-blocking URL validator).
+- [x] Hardened `src/lib/ai/gemini-client.ts` & `orchestrator.ts` (`NO_VERIFIED_MODEL` enforcement, 60s SHA-256 response cache, token telemetry, `DAGValidatedRoadmapAISchema` retry guard).
+- [x] Upgraded `src/lib/db/twin-store.ts` to IndexedDB v2 with `quarantine` store and `migrateAndRecoverTwin()`.
 
-## Phase 3: Server-Side Gemini AI Orchestrator & Specialised Capabilities
-**Acceptance Criteria:**
-- Server-only Gemini API client (`src/lib/ai/gemini-client.ts`) using `GEMINI_API_KEY` (never exposed to browser), model capability discovery (`/v1beta/models`), timeouts, bounded retry, rate limiting, request size caps, and prompt-injection sanitisation.
-- Central Orchestrator (`src/lib/ai/orchestrator.ts`) coordinating 5 specialised prompt-driven functions:
-  1. **Career Analyst** (hybrid assessment follow-ups + 3–5 domain-agnostic career pathways with heuristic suitability factors, trade-offs, and uncertainties; exploratory framing for Class 10/younger students).
-  2. **Roadmap Architect** (phased roadmap with milestones, tasks, effort hours, dependencies, skill outcomes, completion criteria).
-  3. **Plan Reviewer** (generates non-destructive `RoadmapRevisionProposal` when time availability, goals, or constraints change — requires explicit student approval and preserves roadmap version history).
-  4. **Opportunity Analyst** (optional live Gemini Google Search grounding when accessible + curated verified/demo catalogue with strict source status badges, untrusted web content handling, readiness checks, and prep-task proposal workflow).
-  5. **Career Coach** (context-aware mentor grounded in the student's Digital Twin + weekly mission/action planner).
-- Honest fallback: When `GEMINI_API_KEY` is missing or unreachable, endpoints return explicit `AI_UNAVAILABLE` metadata and allow intentional, prominently labelled **Offline Example Mode** — never disguising fixtures as live AI.
+## Phase 4: 60-30-10 Accessible UI & Class 10 Primary Persona (Completed)
+- [x] Applied user-confirmed `#F8F9FA` / `#2B4C7E` / `#E6F0F2` / `#4A6FA5` / `#E07A5F` palette with zero-FOUC theme script and Obsidian Dark toggle.
+- [x] Promoted **Ananya (Class 10 Explorer)** as primary demo persona alongside 2nd-Year Engineering and Commerce presets.
+- [x] Upgraded all 10 routes (`/`, `/onboarding`, `/dashboard`, `/discover`, `/roadmap`, `/scenarios`, `/opportunities`, `/mentor`, `/profile`, `/settings`) for WCAG 2.2 AA accessibility.
 
-## Phase 4: Premium UI & Required Application Pages
-**Acceptance Criteria:**
-- Accessible Dark (`#09090B` / `#18181B` / `#8B5CF6` / `#F4F4F5` / `#10B981`) and Light theme system with persistent toggle and mobile-responsive navigation.
-- All 9 required views implemented with real actions and zero dead buttons:
-  1. Landing Page (`/`) with intentional "Load Labelled Demo Student" and "Start Assessment".
-  2. Onboarding Assessment (`/onboarding`) with stage-adaptive hybrid structured + optional AI follow-up questions.
-  3. Overview / Command Centre (`/dashboard`) with career direction, next best action, weekly plan, milestone progress, and agent insights/pending proposals.
-  4. Career Discovery (`/discover`) with pathway cards, side-by-side comparison, heuristic breakdown, and selection.
-  5. Adaptive Career Roadmap (`/roadmap`) with phase/milestone expansion, task completion, constraint/time editor, AI revision proposal diff viewer, approval/rejection workflow, and version history.
-  6. Opportunity Radar (`/opportunities`) with category/eligibility filters, provenance labels (`Verified Source`, `Live Grounded`, `Curated Demo Sample`), readiness analysis, and "Propose Prep Tasks to Roadmap".
-  7. Context-Aware AI Mentor (`/mentor`) with intent routing, Digital Twin context inspector, weekly plan generator, and actionable proposals.
-  8. My Profile / Career Digital Twin (`/profile`) with full structured state inspection, skill confidence editor, progress history, and JSON export.
-  9. Settings (`/settings`) with theme switch, AI connection diagnostics, profile switcher, and full data reset/delete.
-
-## Phase 5: Verification, Testing & Documentation
-**Acceptance Criteria:**
-- `npm run typecheck` (`tsc --noEmit`) passes with 0 errors.
-- `npm test` (`node --test tests/run-tests.mjs`) executes unit & integration tests covering deterministic business rules, Zod validation, malformed AI output rejection, rate limiting, eligibility filtering, weekly hour budgets, roadmap revision approval, and multi-stage/non-CS profiles (Class 10, Engineering UG, Healthcare/Commerce/Design).
-- `npm run build` (`next build`) succeeds cleanly.
-- Live browser verification of full 12-step Demonstration Mode flow.
-- Complete project documentation (`README.md`, `AGENTS.md`, `docs/*`) reflecting actual verified status.
-
-## Phase 6: GitHub Publication & Public Deployment
-**Acceptance Criteria:**
-- Scan repository for secrets and excluded files.
-- Push clean commits on `main` to authorised public GitHub repository.
-- Deploy to free hosting platform (Vercel Hobby recommended for Next.js API routes) and verify live public URL in a fresh browser session.
+## Phase 5: Automated Quality Gates, Coverage & Documentation (Completed)
+- [x] Configured `.eslintrc.json`, `.github/workflows/ci.yml`, `npm run lint`, and `npm run test:coverage`.
+- [x] Expanded automated tests to 15 suites/cases (`93.11%` line coverage, `100%` pass) and verified production Next.js build & HTTP headers.

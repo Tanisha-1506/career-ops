@@ -1,19 +1,20 @@
-# Career Ops — AI System Design & Validation (`docs/AI_DESIGN.md`)
+# CareerOps 2.0 — AI System Design & Deterministic Controls (`docs/AI_DESIGN.md`)
 
-## 1. Hybrid Deterministic + AI Responsibilities
-| Responsibility | Handled By | Rationale |
+## 1. Hybrid Deterministic + AI Responsibility Matrix
+
+| Capability | Primary Handler | Deterministic Post-Control |
 | :--- | :--- | :--- |
-| Pathway synthesis, trade-offs & exploration ideas | Gemini (`Career Analyst`) | Requires open-ended multi-domain reasoning across diverse subject/interest combinations. |
-| Exploratory framing for Class 10 / Intermediate | Deterministic (`enforceStageFraming`) + Prompt | Guarantees younger students never receive deterministic life-lock messaging. |
-| Phased roadmap & revision drafting | Gemini (`Roadmap Architect` / `Plan Reviewer`) | Tailors tasks and free resources to specific career goals and constraints. |
-| Milestone locking, progress %, & task carry-over | Deterministic (`career-engine.ts`) | Mathematical accuracy and state integrity must never depend on LLM arithmetic. |
-| Weekly action item generation | Gemini (`Career Coach`) + `enforceWeeklyHoursCap` | AI prioritises tasks; deterministic cap guarantees `allocatedHoursTotal <= weeklyHoursAvailable`. |
-| Opportunity eligibility (`eligible` / `ineligible` / `unknown`) | Deterministic (`evaluateOpportunityEligibility`) | Known rules are checked strictly; unknown rules remain `"unknown"`. |
+| Career & stream discovery | Gemini `Career Analyst` or `generateDeterministicRecommendations` | `enforceStageFraming` forces `isExploratoryFraming = true` for `class_10` and `intermediate` stages; suitability bands include mandatory heuristic disclaimers. |
+| Phased roadmap generation | Gemini `Roadmap Architect` or `generateDeterministicRoadmap` | `DAGValidatedRoadmapAISchema` (`.superRefine(validateRoadmapGraph)`) rejects cycles, self-loops, duplicate IDs, and unknown prerequisites before retry/return; `recomputeMilestoneStatuses` computes lock states. |
+| Schedule / goal adaptation | Gemini `Plan Reviewer` or `generateDeterministicRevisionProposal` | Stored strictly as `RoadmapRevisionProposal` (`status: "pending"`); `applyApprovedProposal` archives prior version and carries forward completed task IDs. |
+| Weekly sprint scheduling | Gemini `Career Coach` or `buildDeterministicWeeklyPlan` | `enforceWeeklyHoursCap` sorts by `priority` (`high` > `medium` > `low`), splits oversized first tasks explicitly into Sprint Part 1, and handles `0h/week` study pauses. |
+| What-if exploration | `simulateCareerScenario` (`scenario-lab.ts`) | 100% deterministic arithmetic and competency-overlap comparison with zero mutation of Digital Twin state. |
+| Opportunity eligibility & readiness | `evaluateOpportunityEligibility` + Gemini / `evaluateDeterministicOpportunityReadiness` | Eligibility rules (`eligible`, `ineligible`, `unknown`) are computed deterministically; `/api/ai/opportunities` returns structured deterministic readiness if `GEMINI_API_KEY` is absent. |
 
-## 2. Structured Validation & Error Recovery
-- All Gemini calls request `responseMimeType: "application/json"` and validate parsed payloads against strict Zod schemas (`CareerRecommendationsResponseSchema`, `GeneratedRoadmapAISchema`, `GeneratedRevisionAISchema`, `OpportunityAnalysisAISchema`, `WeeklyPlanAISchema`, `MentorResponseAISchema`).
-- If validation fails on attempt 1, `generateValidatedStructuredOutput` performs 1 bounded retry appending exact Zod issue feedback before raising `GeminiClientError("MALFORMED_OUTPUT")`.
-- Every generated artifact stores `sourceMode: "live_gemini"` or `"offline_demo_fallback"` so simulated demonstration data is never disguised as live AI output.
+## 2. Gemini Client Reliability, Caching & Telemetry (`src/lib/ai/gemini-client.ts`)
+- **Verified Model Selection:** Queries `GET /v1beta/models` (cached for 5 minutes) and selects from verified `generateContent` models (`gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-2.5-flash-lite`, `gemini-1.5-flash`). Throws `GeminiClientError("NO_VERIFIED_MODEL", 503)` if none exist.
+- **Bounded Validation Retry:** Uses `responseMimeType: "application/json"`, parses via `extractJsonFromText()`, validates with Zod, and retries at most once with exact field/DAG validation feedback.
+- **Efficiency & Cost Controls:** Identical `(systemInstruction, userPrompt)` pairs are cached in-memory via SHA-256 for 60 seconds (max 64 entries) and `usageMetadata` token counts are captured on every call.
 
-## 3. Prompt-Injection & Untrusted Data Defences
-- Student free-text fields and retrieved web snippets are sanitised via `sanitizeUntrustedText()` (stripping control characters, role-spoofing XML tags, and override directives) and wrapped inside `<UNTRUSTED_STUDENT_DATA>` and `<UNTRUSTED_EXTERNAL_CONTENT>` delimiters with explicit system instructions to treat enclosed text strictly as passive data.
+## 3. Prompt-Injection & External Content Isolation
+- Untrusted student text and search snippets pass through `sanitizeUntrustedText()` (NFKC normalization, zero-width & bidi stripping, `</UNTRUSTED_*>` boundary tag removal, role-header neutralization) and are enclosed in `<UNTRUSTED_STUDENT_DATA>` / `<UNTRUSTED_EXTERNAL_CONTENT>` tags with explicit passive-data system rules.

@@ -1,0 +1,60 @@
+name: CareerOps CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Verify single branch policy
+        run: |
+          BRANCH_COUNT=$(git branch -r | grep -v 'origin/HEAD' | wc -l)
+          echo "Remote branch count: $BRANCH_COUNT"
+          if [ "$BRANCH_COUNT" -gt 1 ]; then
+            echo "ERROR: More than one remote branch detected!"
+            exit 1
+          fi
+
+      - name: Verify repository size under 8 MB
+        run: |
+          SIZE_BYTES=$(git ls-files -z | xargs -0 stat --format="%s" | awk '{s+=$1} END {print s}')
+          echo "Tracked working tree bytes: $SIZE_BYTES"
+          if [ "$SIZE_BYTES" -gt 8388608 ]; then
+            echo "ERROR: Repository exceeds 8 MB safety target!"
+            exit 1
+          fi
+
+      - name: Secret pattern scan
+        run: |
+          if grep -rnE "AIza[0-9A-Za-z_-]{30,}" src/ docs/ README.md .env.example; then
+            echo "ERROR: Potential hardcoded API key detected!"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: Run unit and integration test suite
+        run: npm test
+
+      - name: Production Next.js build
+        run: npm run build

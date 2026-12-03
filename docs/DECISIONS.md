@@ -1,21 +1,21 @@
-# Career Ops — Architectural & Product Decisions Log
+# CareerOps 2.0 — Architectural Decision Records (`docs/DECISIONS.md`)
 
-## ADR-001: Modular Monolith with Next.js 15 App Router & TypeScript
-- **Decision:** Build Career Ops as a single Next.js 15 (App Router) TypeScript repository separating `src/app` (routes, UI pages & API endpoints), `src/components` (shared shell & provider), `src/lib/domain` (pure deterministic business logic), `src/lib/ai` (server-only Gemini orchestrator), `src/lib/db` (persistence adapter), `src/lib/security` (guardrails), and `src/lib/validation` (Zod schemas).
-- **Rationale:** Satisfies server-side secret isolation for `GEMINI_API_KEY`, deploys seamlessly to free Next.js platforms (Vercel), avoids microservice/queue overhead, and keeps deterministic rules 100% unit-testable.
+## ADR-001: Modular Monolith with Next.js 15 App Router & Strict TypeScript
+- **Decision:** Implement CareerOps as a single Next.js 15 App Router TypeScript repository separating `src/app`, `src/components`, `src/lib/domain`, `src/lib/knowledge`, `src/lib/ai`, `src/lib/db`, `src/lib/security`, and `src/lib/validation`.
+- **Rationale:** Isolates `GEMINI_API_KEY` on the server, deploys at ₹0 on Vercel Hobby, keeps repository size `< 1 MB` (well below the `< 10 MB` PromptWars cap), and enables 100% pure unit testing of domain rules.
 
-## ADR-002: IndexedDB Digital Twin Persistence with Explicit Disclosure & Session Isolation
-- **Decision:** Use IndexedDB (`idb`) as the client-side Career Digital Twin repository with isolated `profileId` namespaces (`default-student`, `demo-second-year-eng`, and user-created `guest-*` profiles), JSON export/import, and one-click deletion, accompanied by a clear UI disclosure that data is stored locally in the current browser.
-- **Rationale:** Host environment has no pre-configured Firebase credentials; Firebase setup would introduce external console blockers under a <2-hour deadline. IndexedDB persists reliably across reloads/navigation without paid cloud dependencies while keeping user data private.
+## ADR-002: IndexedDB v2 Digital Twin with Corruption Quarantine & Salvage
+- **Decision:** Store student Digital Twins locally in IndexedDB v2 (`career-ops-digital-twin-db`) with `twins`, `meta`, and `quarantine` stores, `v1 -> v2` competency migration, and partial-field salvage (`migrateAndRecoverTwin`) if a record fails full Zod validation.
+- **Rationale:** Protects minor/Class 10 student privacy without external cloud databases and ensures schema evolution or partial storage corruption never silently erases a student's assessment or progress without preserving the raw snapshot in `quarantine`.
 
-## ADR-003: Direct Typed Gemini REST v1beta Adapter + Runtime Model Verification
-- **Decision:** Implement `src/lib/ai/gemini-client.ts` over the official Google Generative Language `v1beta` HTTPS API using native Node 22 `fetch`, `AbortSignal.timeout`, structured JSON generation (`responseMimeType: "application/json"`), Zod post-validation with bounded retry, and `/v1beta/models` capability discovery.
-- **Rationale:** Zero opaque SDK version mismatches, exact visibility into accessible Gemini models (`gemini-2.5-flash`, `gemini-2.0-flash`, etc.) for any Google AI Studio key, native support for optional `google_search` grounding metadata inspection, and strict Zod validation before any output enters application state.
+## ADR-003: Genuine Deterministic Offline Intelligence Engine + Verified Knowledge Base
+- **Decision:** Pair server-side Gemini orchestration with a standalone Deterministic Career Intelligence Engine (`src/lib/domain/intelligence.ts`) backed by 10 primary-source curriculum/career records (`src/lib/knowledge/career-kb.ts`).
+- **Rationale:** Ensures every route (`/discover`, `/roadmap`, `/scenarios`, `/dashboard`, `/opportunities`, `/mentor`) delivers real, personalised context-driven computation (`sourceMode: "deterministic_offline"`) even when `GEMINI_API_KEY` is unconfigured or rate-limited, rather than returning static hardcoded demo text.
 
-## ADR-004: Human-in-the-Loop Proposal Workflow for Roadmap Changes
-- **Decision:** AI never mutates an active roadmap directly. Revisions (from constraint changes, mentor suggestions, or opportunity prep tasks) create a `RoadmapRevisionProposal` containing explicit diffs, retained milestones, added/removed tasks, workload delta, and trade-offs. Applying a proposal snapshots the current roadmap into `roadmapVersions[]` before promoting the new version.
-- **Rationale:** Enforces approved product autonomy boundaries and prevents silent loss of student progress.
+## ADR-004: Strict DAG Validation & Non-Destructive Revision Proposals
+- **Decision:** Enforce 3-color DFS cycle detection, self-loop rejection, phase-order checks, and prerequisite verification (`validateRoadmapGraph`) on both deterministic and AI-generated roadmaps, and require explicit student approval (`RoadmapRevisionProposal`) before promoting `v1.0 -> v2.0`.
+- **Rationale:** Prevents deadlocked milestones from malformed LLM outputs and preserves student autonomy and completed task history.
 
-## ADR-005: Strict Provenance Labelling in Opportunity Radar
-- **Decision:** Every opportunity carries an explicit `provenance` enum (`live_grounded` | `curated_verified_link` | `demo_sample`) and `verificationStatus`. Curated reference programs (e.g., Smart India Hackathon, Google Summer of Code, INSPIRE Scholarship, KVPY/IISER internships, Kaggle, Design/Law fellowships) link to official portals with unknown rolling deadlines explicitly marked `unknown` rather than invented dates.
-- **Rationale:** Complies strictly with the Zero-Hallucination Engineering Policy.
+## ADR-005: 60-30-10 Accessible Warm Daylight Palette (WCAG 2.2 AA)
+- **Decision:** Default to Warm Off-White `#F8F9FA` (60% background), Calm Slate Blue `#2B4C7E` (primary), Muted Sage `#E6F0F2` / Soft Indigo `#4A6FA5` (30% secondary), and Warm Amber `#E07A5F` paired with dark `#111827` text (`5.9:1` contrast) for CTAs (10%), alongside an accessible Obsidian Dark mode.
+- **Rationale:** User-confirmed palette designed to reduce eye strain for Class 10 and college learners while meeting WCAG 2.2 AA contrast ratios (`>= 4.5:1`).

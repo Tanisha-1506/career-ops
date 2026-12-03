@@ -8,9 +8,9 @@ import {
   MomentumStats,
   OpportunityItem,
   RoadmapMilestone,
-  RoadmapProgressMetrics,
-  WeeklyActionPlan
+  RoadmapProgressMetrics
 } from "@/types/career-ops";
+import { validateRoadmapGraph } from "@/lib/domain/roadmap-validator";
 
 export const STAGE_LABELS: Record<EducationStage, string> = {
   class_10: "Class 10 (Secondary Exploration)",
@@ -26,7 +26,7 @@ export function createEmptyDigitalTwin(
 ): CareerDigitalTwin {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     profileId,
     displayName,
     isDemoProfile: false,
@@ -34,20 +34,22 @@ export function createEmptyDigitalTwin(
     updatedAt: now,
     assessmentCompleted: false,
     assessment: {
-      educationStage: "undergraduate",
+      educationStage: "class_10",
       subjectsStudied: [],
       interests: [],
       existingSkills: [],
       strengths: [],
       careerPreferences: [],
       longTermGoals: "undecided",
-      weeklyHoursAvailable: 10,
+      weeklyHoursAvailable: 6,
       learningBudget: "free_only",
       location: "",
       constraints: [],
-      preferredLearningStyle: "project_based",
+      preferredLearningStyle: "mixed",
+      unavailableDates: [],
       followUpQA: []
     },
+    demonstratedCompetencies: [],
     selectedCareerId: null,
     recommendations: [],
     analystSummary: "",
@@ -90,7 +92,11 @@ export function enforceStageFraming(
       suitabilityIndicator: {
         ...rec.suitabilityIndicator,
         disclaimer: rec.suitabilityIndicator.disclaimer.includes("Heuristic")
-          ? `${rec.suitabilityIndicator.disclaimer}${isEarlyStage && !rec.suitabilityIndicator.disclaimer.includes("exploration") ? earlyNote : ""}`
+          ? `${rec.suitabilityIndicator.disclaimer}${
+              isEarlyStage && !rec.suitabilityIndicator.disclaimer.includes("exploration")
+                ? earlyNote
+                : ""
+            }`
           : `${baseDisclaimer}${earlyNote}`
       }
     };
@@ -99,9 +105,18 @@ export function enforceStageFraming(
 
 /**
  * Deterministically recomputes every milestone's status based on task completion
- * and prerequisite milestone completion.
+ * and validated DAG prerequisite completion.
+ * Throws explicitly if a roadmap contains cycles or unknown prerequisite IDs.
  */
-export function recomputeMilestoneStatuses(roadmap: CareerRoadmap): CareerRoadmap {
+export function recomputeMilestoneStatuses(
+  roadmap: CareerRoadmap,
+  options: { strictGraph?: boolean } = {}
+): CareerRoadmap {
+  const graphCheck = validateRoadmapGraph(roadmap);
+  if (!graphCheck.valid && options.strictGraph !== false) {
+    throw new Error(`Invalid roadmap dependency graph: ${graphCheck.errors[0]}`);
+  }
+
   const rawMilestones: RoadmapMilestone[] = roadmap.phases.flatMap((p) => p.milestones);
   const completedIds = new Set<string>();
 
@@ -152,6 +167,19 @@ export function recomputeMilestoneStatuses(roadmap: CareerRoadmap): CareerRoadma
         })
       }))
   };
+}
+
+export function getMissingPrerequisitesForMilestone(
+  roadmap: CareerRoadmap,
+  milestoneId: string
+): RoadmapMilestone[] {
+  const allMilestones = roadmap.phases.flatMap((p) => p.milestones);
+  const byId = new Map(allMilestones.map((m) => [m.id, m]));
+  const target = byId.get(milestoneId);
+  if (!target) return [];
+  return target.prerequisiteMilestoneIds
+    .map((id) => byId.get(id))
+    .filter((m): m is RoadmapMilestone => m !== undefined && m.status !== "completed");
 }
 
 export function toggleTaskCompletion(
@@ -228,7 +256,9 @@ export function toggleTaskCompletion(
   };
 }
 
-export function calculateRoadmapProgress(roadmap: CareerRoadmap | null): RoadmapProgressMetrics {
+export function calculateRoadmapProgress(
+  roadmap: CareerRoadmap | null
+): RoadmapProgressMetrics {
   if (!roadmap) {
     return {
       totalMilestones: 0,
@@ -241,7 +271,8 @@ export function calculateRoadmapProgress(roadmap: CareerRoadmap | null): Roadmap
       completedHours: 0,
       remainingHours: 0,
       percentComplete: 0,
-      estimatedRemainingWeeks: null
+      estimatedRemainingWeeks: null,
+      isPaused: false
     };
   }
 
@@ -275,10 +306,13 @@ export function calculateRoadmapProgress(roadmap: CareerRoadmap | null): Roadmap
       ? Math.round((completedTasks / totalTasks) * 100)
       : 0;
 
-  const estimatedRemainingWeeks =
-    roadmap.weeklyHoursTarget > 0
-      ? Math.max(1, Math.ceil(remainingHours / roadmap.weeklyHoursTarget))
-      : null;
+  const isPaused = roadmap.weeklyHoursTarget === 0;
+  let estimatedRemainingWeeks: number | null = null;
+  if (remainingHours === 0) {
+    estimatedRemainingWeeks = 0;
+  } else if (roadmap.weeklyHoursTarget > 0) {
+    estimatedRemainingWeeks = Math.ceil(remainingHours / roadmap.weeklyHoursTarget);
+  }
 
   return {
     totalMilestones,
@@ -291,62 +325,13 @@ export function calculateRoadmapProgress(roadmap: CareerRoadmap | null): Roadmap
     completedHours,
     remainingHours,
     percentComplete,
-    estimatedRemainingWeeks
+    estimatedRemainingWeeks,
+    isPaused
   };
 }
 
 /**
- * Deterministically ensures a WeeklyActionPlan never allocates more hours
- * than the student's stated weeklyHoursAvailable.
- */
-export function enforceWeeklyHoursCap(
-  plan: WeeklyActionPlan,
-  weeklyHoursAvailable: number
-): WeeklyActionPlan {
-  const budget = Math.max(1, weeklyHoursAvailable);
-  let runningTotal = 0;
-  const prioritySorted = [...plan.items].sort((a, b) => {
-    if (a.priority === b.priority) return 0;
-    return a.priority === "high" ? -1 : 1;
-  });
-
-  const fittedItems = [];
-  for (const item of prioritySorted) {
-    if (runningTotal >= budget) break;
-    const remaining = Number((budget - runningTotal).toFixed(1));
-    if (remaining < 0.5) break;
-    const adjustedHours = Number(Math.min(item.hours, remaining).toFixed(1));
-    fittedItems.push({
-      ...item,
-      hours: adjustedHours
-    });
-    runningTotal = Number((runningTotal + adjustedHours).toFixed(1));
-  }
-
-  if (fittedItems.length === 0 && plan.items.length > 0) {
-    fittedItems.push({
-      ...plan.items[0],
-      hours: Number(Math.min(plan.items[0].hours, budget).toFixed(1))
-    });
-    runningTotal = fittedItems[0].hours;
-  }
-
-  return {
-    ...plan,
-    availableHoursBudget: budget,
-    allocatedHoursTotal: runningTotal,
-    nextBestAction: {
-      ...plan.nextBestAction,
-      estimatedHours: Number(
-        Math.min(plan.nextBestAction.estimatedHours, budget).toFixed(1)
-      )
-    },
-    items: fittedItems
-  };
-}
-
-/**
- * Deterministically derives a fallback or refreshed Next Best Action directly
+ * Deterministically derives the Next Best Action directly
  * from the first available incomplete roadmap task.
  */
 export function getDeterministicNextBestAction(roadmap: CareerRoadmap | null): {
@@ -356,6 +341,13 @@ export function getDeterministicNextBestAction(roadmap: CareerRoadmap | null): {
   linkedMilestoneId?: string;
 } | null {
   if (!roadmap) return null;
+  if (roadmap.weeklyHoursTarget === 0) {
+    return {
+      title: "Study pause active (0h/week)",
+      rationale: "Your roadmap is safely paused for exams or rest; update weekly hours when ready.",
+      estimatedHours: 0
+    };
+  }
   const normalized = recomputeMilestoneStatuses(roadmap);
   for (const phase of normalized.phases) {
     for (const milestone of phase.milestones) {
@@ -364,7 +356,7 @@ export function getDeterministicNextBestAction(roadmap: CareerRoadmap | null): {
         if (nextTask) {
           return {
             title: nextTask.title,
-            rationale: `Next unlocked step in "${milestone.title}" (${phase.title}) — unlocks ${milestone.skillOutcomes.slice(0, 2).join(", ")}.`,
+            rationale: `Next unlocked step in "${milestone.title}" (${phase.title}) — builds ${milestone.skillOutcomes.slice(0, 2).join(", ")}.`,
             estimatedHours: nextTask.estimatedHours,
             linkedMilestoneId: milestone.id
           };
@@ -378,13 +370,23 @@ export function getDeterministicNextBestAction(roadmap: CareerRoadmap | null): {
 /**
  * Deterministic eligibility evaluation:
  * - Unknown eligibility remains strictly "unknown".
- * - Known stage mismatches return "ineligible".
- * - Known stage match returns "eligible" (noting any skill preparation needed).
+ * - Expired cycles return "ineligible".
+ * - Known stage/location mismatches return "ineligible" or "unknown" if profile field is blank.
  */
 export function evaluateOpportunityEligibility(
   opportunity: OpportunityItem,
   assessment: AssessmentData
 ): EligibilityResult {
+  if (opportunity.expiresAt) {
+    const expiry = Date.parse(opportunity.expiresAt);
+    if (!Number.isNaN(expiry) && expiry < Date.now()) {
+      return {
+        status: "ineligible",
+        reasons: [`Cycle closed on ${opportunity.expiresAt}.`]
+      };
+    }
+  }
+
   const elig = opportunity.knownEligibility;
   if (!elig.isKnown) {
     return {
@@ -421,7 +423,23 @@ export function evaluateOpportunityEligibility(
         ]
       };
     }
-    if (!loc.includes(reqLoc) && !(reqLoc === "india" && (loc.includes("india") || loc.includes("hyderabad") || loc.includes("bengaluru") || loc.includes("mumbai") || loc.includes("delhi") || loc.includes("chennai")))) {
+    const indianCities = [
+      "india",
+      "hyderabad",
+      "bengaluru",
+      "bangalore",
+      "mumbai",
+      "delhi",
+      "chennai",
+      "pune",
+      "kolkata",
+      "telangana",
+      "karnataka",
+      "maharashtra"
+    ];
+    const matchesIndia =
+      reqLoc === "india" && indianCities.some((c) => loc.includes(c));
+    if (!loc.includes(reqLoc) && !matchesIndia) {
       return {
         status: "unknown",
         reasons: [
@@ -462,7 +480,6 @@ export function applyApprovedProposal(
   const now = new Date().toISOString();
   const previousRoadmap = twin.activeRoadmap;
 
-  // Preserve task completion by matching task ID or normalized task title
   const completedTaskKeys = new Set<string>();
   if (previousRoadmap) {
     for (const phase of previousRoadmap.phases) {
@@ -502,7 +519,6 @@ export function applyApprovedProposal(
     }))
   });
 
-  // Update skills if milestones are completed
   const updatedVersions = previousRoadmap
     ? [previousRoadmap, ...twin.roadmapVersions]
     : twin.roadmapVersions;
@@ -559,6 +575,30 @@ export function rejectProposal(
   };
 }
 
+export function detectContextChangeAlerts(twin: CareerDigitalTwin): string[] {
+  const alerts: string[] = [];
+  if (
+    twin.activeRoadmap &&
+    twin.assessment.weeklyHoursAvailable !== twin.activeRoadmap.weeklyHoursTarget
+  ) {
+    alerts.push(
+      `Your profile study availability (${twin.assessment.weeklyHoursAvailable}h/wk) differs from your active roadmap target (${twin.activeRoadmap.weeklyHoursTarget}h/wk). Consider generating a revision proposal.`
+    );
+  }
+  if (twin.assessment.weeklyHoursAvailable === 0) {
+    alerts.push(
+      "Study pause (0h/wk) is active. Existing progress is preserved safely until you resume."
+    );
+  }
+  const progress = calculateRoadmapProgress(twin.activeRoadmap);
+  if (twin.activeRoadmap && progress.percentComplete === 100) {
+    alerts.push(
+      "All roadmap milestones are complete! Explore next-stage opportunities or simulate a new goal in Scenario Lab."
+    );
+  }
+  return alerts;
+}
+
 export function computeMomentumStats(twin: CareerDigitalTwin): MomentumStats {
   const progress = calculateRoadmapProgress(twin.activeRoadmap);
   let xp = 0;
@@ -584,10 +624,13 @@ export function computeMomentumStats(twin: CareerDigitalTwin): MomentumStats {
     clarityScoreLabel = "Exploring Pathways";
   } else if (twin.selectedCareerId && !twin.activeRoadmap) {
     clarityScoreLabel = "Direction Chosen";
+  } else if (twin.activeRoadmap && progress.isPaused) {
+    clarityScoreLabel = "Paused Safely";
   } else if (twin.activeRoadmap && progress.completedTasks === 0) {
     clarityScoreLabel = "Roadmap Ready";
   } else if (twin.activeRoadmap && progress.completedTasks > 0) {
-    clarityScoreLabel = "Active Execution";
+    clarityScoreLabel =
+      progress.percentComplete === 100 ? "Goal Completed" : "Active Execution";
   }
 
   return {

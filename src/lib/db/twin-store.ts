@@ -1,17 +1,22 @@
 import { openDB, IDBPDatabase } from "idb";
 import { CareerDigitalTwin } from "@/types/career-ops";
-import { CareerDigitalTwinSchema } from "@/lib/validation/schemas";
+import {
+  AssessmentDataSchema,
+  CareerDigitalTwinSchema
+} from "@/lib/validation/schemas";
 import { createEmptyDigitalTwin } from "@/lib/domain/career-engine";
 
 const DB_NAME = "career-ops-digital-twin-db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_TWINS = "twins";
 const STORE_META = "meta";
+const STORE_QUARANTINE = "quarantine";
 const ACTIVE_PROFILE_KEY = "activeProfileId";
 
-// Safe in-memory fallback for Node/Vitest/SSR environments where IndexedDB is absent
+// Safe in-memory fallback for Node/SSR test environments where IndexedDB is absent
 const memoryTwins = new Map<string, CareerDigitalTwin>();
 const memoryMeta = new Map<string, string>();
+const memoryQuarantine = new Map<string, unknown>();
 
 function isIndexedDBAvailable(): boolean {
   return typeof window !== "undefined" && typeof window.indexedDB !== "undefined";
@@ -29,10 +34,80 @@ function getDB(): Promise<IDBPDatabase> {
         if (!db.objectStoreNames.contains(STORE_META)) {
           db.createObjectStore(STORE_META);
         }
+        if (!db.objectStoreNames.contains(STORE_QUARANTINE)) {
+          db.createObjectStore(STORE_QUARANTINE);
+        }
       }
     });
   }
   return dbPromise;
+}
+
+/**
+ * Safely migrates v1 Digital Twin records to v2 and salvages valid fields
+ * from partially corrupted records without silently discarding student progress.
+ */
+export function migrateAndRecoverTwin(
+  raw: unknown,
+  fallbackProfileId: string
+): { twin: CareerDigitalTwin; recoveredFromCorruption: boolean } {
+  const direct = CareerDigitalTwinSchema.safeParse(raw);
+  if (direct.success) {
+    const data = direct.data;
+    // Derive demonstratedCompetencies from existing verified skills if migrating from v1
+    const migratedCompetencies =
+      data.demonstratedCompetencies.length > 0
+        ? data.demonstratedCompetencies
+        : data.assessment.existingSkills
+            .filter((s) => s.verifiedByMilestone)
+            .map((s) => ({
+              skill: s.name,
+              milestoneId: s.evidenceMilestoneId ?? "migrated-v1",
+              milestoneTitle: "Completed Roadmap Milestone",
+              verifiedAt: data.updatedAt
+            }));
+
+    return {
+      twin: {
+        ...data,
+        schemaVersion: 2,
+        demonstratedCompetencies: migratedCompetencies
+      },
+      recoveredFromCorruption: false
+    };
+  }
+
+  // Partial salvage when stored object has corrupted fields
+  const obj = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  const salvagedName =
+    typeof obj.displayName === "string" && obj.displayName.trim().length > 0
+      ? obj.displayName.trim().slice(0, 80)
+      : "Recovered Explorer";
+
+  const base = createEmptyDigitalTwin(fallbackProfileId, salvagedName);
+  const parsedAssessment = AssessmentDataSchema.safeParse(obj.assessment);
+  const now = new Date().toISOString();
+
+  const recovered: CareerDigitalTwin = {
+    ...base,
+    assessmentCompleted:
+      typeof obj.assessmentCompleted === "boolean"
+        ? obj.assessmentCompleted
+        : parsedAssessment.success,
+    assessment: parsedAssessment.success ? parsedAssessment.data : base.assessment,
+    progressEvents: [
+      {
+        id: `evt-recover-${Date.now()}`,
+        timestamp: now,
+        type: "twin_recovered",
+        summary:
+          "Recovered valid profile fields after detecting schema corruption; original raw snapshot quarantined safely."
+      },
+      ...base.progressEvents
+    ]
+  };
+
+  return { twin: recovered, recoveredFromCorruption: true };
 }
 
 export async function getActiveProfileId(): Promise<string> {
@@ -58,7 +133,14 @@ export async function loadDigitalTwin(profileId?: string): Promise<CareerDigital
 
   if (!isIndexedDBAvailable()) {
     const existing = memoryTwins.get(targetId);
-    if (existing) return existing;
+    if (existing) {
+      const { twin, recoveredFromCorruption } = migrateAndRecoverTwin(existing, targetId);
+      if (recoveredFromCorruption) {
+        memoryQuarantine.set(`${targetId}:${Date.now()}`, existing);
+        memoryTwins.set(targetId, twin);
+      }
+      return twin;
+    }
     const fresh = createEmptyDigitalTwin(targetId);
     memoryTwins.set(targetId, fresh);
     return fresh;
@@ -66,11 +148,13 @@ export async function loadDigitalTwin(profileId?: string): Promise<CareerDigital
 
   const db = await getDB();
   const raw = await db.get(STORE_TWINS, targetId);
-  if (raw) {
-    const parsed = CareerDigitalTwinSchema.safeParse(raw);
-    if (parsed.success) {
-      return parsed.data;
+  if (raw !== undefined) {
+    const { twin, recoveredFromCorruption } = migrateAndRecoverTwin(raw, targetId);
+    if (recoveredFromCorruption) {
+      await db.put(STORE_QUARANTINE, raw, `${targetId}:${Date.now()}`);
+      await db.put(STORE_TWINS, twin);
     }
+    return twin;
   }
 
   const fresh = createEmptyDigitalTwin(targetId);
@@ -82,6 +166,7 @@ export async function loadDigitalTwin(profileId?: string): Promise<CareerDigital
 export async function saveDigitalTwin(twin: CareerDigitalTwin): Promise<CareerDigitalTwin> {
   const updated: CareerDigitalTwin = {
     ...twin,
+    schemaVersion: 2,
     updatedAt: new Date().toISOString()
   };
   const validated = CareerDigitalTwinSchema.parse(updated);
@@ -96,6 +181,26 @@ export async function saveDigitalTwin(twin: CareerDigitalTwin): Promise<CareerDi
   await db.put(STORE_TWINS, validated);
   await setActiveProfileId(validated.profileId);
   return validated;
+}
+
+export async function injectRawRecordForTesting(
+  profileId: string,
+  corruptedPayload: unknown
+): Promise<void> {
+  if (!isIndexedDBAvailable()) {
+    memoryTwins.set(profileId, corruptedPayload as CareerDigitalTwin);
+    return;
+  }
+  const db = await getDB();
+  await db.put(STORE_TWINS, corruptedPayload, profileId);
+}
+
+export async function getQuarantineCount(): Promise<number> {
+  if (!isIndexedDBAvailable()) {
+    return memoryQuarantine.size;
+  }
+  const db = await getDB();
+  return (await db.getAllKeys(STORE_QUARANTINE)).length;
 }
 
 export async function listProfiles(): Promise<
@@ -141,10 +246,12 @@ export async function clearAllLocalData(): Promise<void> {
   if (!isIndexedDBAvailable()) {
     memoryTwins.clear();
     memoryMeta.clear();
+    memoryQuarantine.clear();
     return;
   }
 
   const db = await getDB();
   await db.clear(STORE_TWINS);
   await db.clear(STORE_META);
+  await db.clear(STORE_QUARANTINE);
 }

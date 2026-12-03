@@ -46,13 +46,22 @@ export const LearningStyleSchema = z.enum([
 
 export const SourceModeSchema = z.enum([
   "live_gemini",
+  "deterministic_offline",
   "offline_demo_fallback"
 ]);
 
 export const SkillEntrySchema = z.object({
   name: z.string().trim().min(1).max(80),
   confidence: SkillConfidenceSchema,
-  verifiedByMilestone: z.boolean().optional()
+  verifiedByMilestone: z.boolean().optional(),
+  evidenceMilestoneId: z.string().max(80).optional()
+});
+
+export const DemonstratedCompetencySchema = z.object({
+  skill: z.string().trim().min(1).max(100),
+  milestoneId: z.string().min(1).max(80),
+  milestoneTitle: z.string().min(1).max(160),
+  verifiedAt: z.string()
 });
 
 export const FollowUpQASchema = z.object({
@@ -68,11 +77,12 @@ export const AssessmentDataSchema = z.object({
   strengths: z.array(z.string().trim().min(1).max(100)).max(20),
   careerPreferences: z.array(z.string().trim().min(1).max(100)).max(20),
   longTermGoals: z.string().trim().max(600).default("undecided"),
-  weeklyHoursAvailable: z.number().min(1).max(60),
+  weeklyHoursAvailable: z.number().min(0).max(60),
   learningBudget: LearningBudgetSchema,
   location: z.string().trim().max(120).default(""),
   constraints: z.array(z.string().trim().min(1).max(160)).max(20),
   preferredLearningStyle: LearningStyleSchema,
+  unavailableDates: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
   followUpQA: z.array(FollowUpQASchema).max(8).default([])
 });
 
@@ -84,7 +94,7 @@ export const SuitabilityBandSchema = z.enum([
 
 export const SuitabilityIndicatorSchema = z.object({
   band: SuitabilityBandSchema,
-  disclaimer: z.string().min(10).max(300),
+  disclaimer: z.string().min(10).max(320),
   contributingFactors: z.array(z.string().min(2).max(200)).min(1).max(6)
 });
 
@@ -103,25 +113,37 @@ export const CareerRecommendationSchema = z.object({
   alternativePathways: z.array(z.string().min(2).max(160)).min(1).max(6),
   importantUncertainty: z.string().min(5).max(350),
   suggestedExplorationActivity: z.string().min(5).max(350),
+  supportingSourceIds: z.array(z.string().max(80)).max(6).default([]),
   status: z.enum(["suggested", "selected", "shortlisted", "rejected"]).default("suggested"),
   sourceMode: SourceModeSchema
 });
 
 export const CareerRecommendationsResponseSchema = z.object({
-  recommendations: z.array(CareerRecommendationSchema.omit({ status: true, sourceMode: true })).min(3).max(5),
+  recommendations: z
+    .array(
+      CareerRecommendationSchema.omit({
+        status: true,
+        sourceMode: true,
+        supportingSourceIds: true
+      })
+    )
+    .min(3)
+    .max(5),
   analystSummary: z.string().min(10).max(600)
 });
 
 export const FollowUpQuestionsResponseSchema = z.object({
   needsFollowUp: z.boolean(),
   rationale: z.string().max(300),
-  questions: z.array(
-    z.object({
-      id: z.string().min(1).max(40),
-      question: z.string().min(5).max(240),
-      hint: z.string().max(180).optional()
-    })
-  ).max(3)
+  questions: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(40),
+        question: z.string().min(5).max(240),
+        hint: z.string().max(180).optional()
+      })
+    )
+    .max(3)
 });
 
 export const RoadmapResourceSchema = z.object({
@@ -135,6 +157,7 @@ export const RoadmapTaskSchema = z.object({
   id: z.string().min(1).max(80),
   title: z.string().min(3).max(220),
   estimatedHours: z.number().min(0.5).max(80),
+  priority: z.enum(["high", "medium", "low"]).default("medium"),
   completed: z.boolean().default(false),
   completedAt: z.string().optional()
 });
@@ -143,7 +166,7 @@ export const RoadmapMilestoneSchema = z.object({
   id: z.string().min(1).max(80),
   title: z.string().min(3).max(160),
   description: z.string().min(5).max(450),
-  estimatedHours: z.number().min(1).max(200),
+  estimatedHours: z.number().min(0.5).max(200),
   prerequisiteMilestoneIds: z.array(z.string().max(80)).max(10).default([]),
   skillOutcomes: z.array(z.string().min(2).max(100)).min(1).max(8),
   suggestedResources: z.array(RoadmapResourceSchema).max(5).default([]),
@@ -168,8 +191,8 @@ export const CareerRoadmapSchema = z.object({
   createdAt: z.string(),
   careerGoal: z.string().min(2).max(140),
   domain: CareerDomainSchema,
-  weeklyHoursTarget: z.number().min(1).max(60),
-  estimatedTotalWeeksNote: z.string().min(10).max(300),
+  weeklyHoursTarget: z.number().min(0).max(60),
+  estimatedTotalWeeksNote: z.string().min(10).max(320),
   sourceMode: SourceModeSchema,
   phases: z.array(RoadmapPhaseSchema).min(2).max(6)
 });
@@ -177,40 +200,58 @@ export const CareerRoadmapSchema = z.object({
 export const GeneratedRoadmapAISchema = z.object({
   careerGoal: z.string().min(2).max(140),
   domain: CareerDomainSchema,
-  estimatedTotalWeeksNote: z.string().min(10).max(300),
-  phases: z.array(
-    z.object({
-      id: z.string().min(1).max(80),
-      title: z.string().min(3).max(140),
-      order: z.number().int().min(1).max(10),
-      summary: z.string().min(5).max(350),
-      milestones: z.array(
-        z.object({
-          id: z.string().min(1).max(80),
-          title: z.string().min(3).max(160),
-          description: z.string().min(5).max(450),
-          estimatedHours: z.number().min(1).max(200),
-          prerequisiteMilestoneIds: z.array(z.string().max(80)).max(10).default([]),
-          skillOutcomes: z.array(z.string().min(2).max(100)).min(1).max(8),
-          suggestedResources: z.array(
-            z.object({
-              title: z.string().min(2).max(160),
-              type: z.enum(["documentation", "course", "book", "practice", "official_portal"]),
-              cost: z.enum(["free", "paid"])
-            })
-          ).max(4).default([]),
-          completionCriteria: z.string().min(5).max(300),
-          tasks: z.array(
+  estimatedTotalWeeksNote: z.string().min(10).max(320),
+  phases: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80),
+        title: z.string().min(3).max(140),
+        order: z.number().int().min(1).max(10),
+        summary: z.string().min(5).max(350),
+        milestones: z
+          .array(
             z.object({
               id: z.string().min(1).max(80),
-              title: z.string().min(3).max(220),
-              estimatedHours: z.number().min(0.5).max(80)
+              title: z.string().min(3).max(160),
+              description: z.string().min(5).max(450),
+              estimatedHours: z.number().min(1).max(200),
+              prerequisiteMilestoneIds: z.array(z.string().max(80)).max(10).default([]),
+              skillOutcomes: z.array(z.string().min(2).max(100)).min(1).max(8),
+              suggestedResources: z
+                .array(
+                  z.object({
+                    title: z.string().min(2).max(160),
+                    type: z.enum([
+                      "documentation",
+                      "course",
+                      "book",
+                      "practice",
+                      "official_portal"
+                    ]),
+                    cost: z.enum(["free", "paid"])
+                  })
+                )
+                .max(4)
+                .default([]),
+              completionCriteria: z.string().min(5).max(300),
+              tasks: z
+                .array(
+                  z.object({
+                    id: z.string().min(1).max(80),
+                    title: z.string().min(3).max(220),
+                    estimatedHours: z.number().min(0.5).max(80)
+                  })
+                )
+                .min(2)
+                .max(6)
             })
-          ).min(2).max(6)
-        })
-      ).min(1).max(4)
-    })
-  ).min(2).max(5)
+          )
+          .min(1)
+          .max(4)
+      })
+    )
+    .min(2)
+    .max(5)
 });
 
 export const RoadmapRevisionProposalSchema = z.object({
@@ -226,8 +267,8 @@ export const RoadmapRevisionProposalSchema = z.object({
   addedTasksSummary: z.array(z.string().min(1).max(220)).max(20),
   removedOrDeferredTasksSummary: z.array(z.string().min(1).max(220)).max(20),
   workloadImpact: z.object({
-    previousWeeklyHours: z.number().min(1).max(60),
-    proposedWeeklyHours: z.number().min(1).max(60),
+    previousWeeklyHours: z.number().min(0).max(60),
+    proposedWeeklyHours: z.number().min(0).max(60),
     previousTotalHours: z.number().min(0),
     proposedTotalHours: z.number().min(0),
     summary: z.string().min(5).max(350)
@@ -255,7 +296,8 @@ export const OpportunityCategorySchema = z.enum([
   "workshop",
   "coding_competition",
   "research",
-  "educational_event"
+  "educational_event",
+  "official_portal"
 ]);
 
 export const VerificationStatusSchema = z.enum([
@@ -272,31 +314,37 @@ export const OpportunityItemSchema = z.object({
   domains: z.array(CareerDomainSchema).min(1),
   sourceUrl: z.string().url(),
   deadline: z.string().min(2).max(100),
+  recordKind: z.enum(["recurring_opportunity", "reference_portal", "demo_sample"]).default("recurring_opportunity"),
+  region: z.string().min(2).max(80).default("India"),
+  expiresAt: z.string().nullable().default(null),
   knownEligibility: z.object({
     allowedStages: z.array(EducationStageSchema).optional(),
     requiredSkills: z.array(z.string().max(80)).optional(),
     locationRestriction: z.string().max(120).optional(),
+    maxBudgetAllowed: LearningBudgetSchema.optional(),
     summary: z.string().min(3).max(300),
     isKnown: z.boolean()
   }),
   sourceVerifiedAt: z.string().nullable(),
   verificationStatus: VerificationStatusSchema,
-  provenanceLabel: z.string().min(3).max(120),
+  provenanceLabel: z.string().min(3).max(140),
   relevantSkills: z.array(z.string().min(1).max(80)).max(12),
   preparationRequirements: z.array(z.string().min(3).max(220)).min(1).max(6),
   personalisedRelevanceExplanation: z.string().max(450).optional()
 });
 
 export const OpportunityAnalysisAISchema = z.object({
-  matches: z.array(
-    z.object({
-      opportunityId: z.string().min(1).max(100),
-      personalisedRelevanceExplanation: z.string().min(10).max(400),
-      readinessLevel: z.enum(["ready_now", "needs_targeted_prep", "stretch_goal"]),
-      missingSkills: z.array(z.string().max(80)).max(6),
-      recommendedPrepTasks: z.array(z.string().min(3).max(200)).min(1).max(4)
-    })
-  ).max(12),
+  matches: z
+    .array(
+      z.object({
+        opportunityId: z.string().min(1).max(100),
+        personalisedRelevanceExplanation: z.string().min(10).max(400),
+        readinessLevel: z.enum(["ready_now", "needs_targeted_prep", "stretch_goal"]),
+        missingSkills: z.array(z.string().max(80)).max(6),
+        recommendedPrepTasks: z.array(z.string().min(3).max(200)).min(1).max(4)
+      })
+    )
+    .max(12),
   radarSummary: z.string().min(10).max(450)
 });
 
@@ -305,24 +353,27 @@ export const WeeklyPlanItemSchema = z.object({
   title: z.string().min(3).max(220),
   category: z.enum(["milestone_task", "skill_gap", "opportunity_prep", "exploration"]),
   hours: z.number().min(0.5).max(40),
-  priority: z.enum(["high", "medium"]),
+  priority: z.enum(["high", "medium", "low"]),
   completed: z.boolean().default(false),
-  linkedTaskId: z.string().optional()
+  linkedTaskId: z.string().optional(),
+  fitNote: z.string().max(180).optional()
 });
 
 export const WeeklyActionPlanSchema = z.object({
   id: z.string().min(1).max(80),
   generatedAt: z.string(),
   weekFocus: z.string().min(5).max(220),
-  availableHoursBudget: z.number().min(1).max(60),
-  allocatedHoursTotal: z.number().min(0.5).max(60),
+  isPaused: z.boolean().default(false),
+  availableHoursBudget: z.number().min(0).max(60),
+  allocatedHoursTotal: z.number().min(0).max(60),
+  deferredTasksCount: z.number().int().min(0).default(0),
   nextBestAction: z.object({
     title: z.string().min(3).max(200),
     rationale: z.string().min(5).max(350),
-    estimatedHours: z.number().min(0.5).max(20),
+    estimatedHours: z.number().min(0).max(20),
     linkedMilestoneId: z.string().optional()
   }),
-  items: z.array(WeeklyPlanItemSchema).min(1).max(10),
+  items: z.array(WeeklyPlanItemSchema).max(10),
   sourceMode: SourceModeSchema
 });
 
@@ -334,16 +385,19 @@ export const WeeklyPlanAISchema = z.object({
     estimatedHours: z.number().min(0.5).max(20),
     linkedMilestoneId: z.string().optional()
   }),
-  items: z.array(
-    z.object({
-      id: z.string().min(1).max(80),
-      title: z.string().min(3).max(220),
-      category: z.enum(["milestone_task", "skill_gap", "opportunity_prep", "exploration"]),
-      hours: z.number().min(0.5).max(40),
-      priority: z.enum(["high", "medium"]),
-      linkedTaskId: z.string().optional()
-    })
-  ).min(1).max(8)
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80),
+        title: z.string().min(3).max(220),
+        category: z.enum(["milestone_task", "skill_gap", "opportunity_prep", "exploration"]),
+        hours: z.number().min(0.5).max(40),
+        priority: z.enum(["high", "medium", "low"]),
+        linkedTaskId: z.string().optional()
+      })
+    )
+    .min(1)
+    .max(8)
 });
 
 export const SpecialistRoleSchema = z.enum([
@@ -390,13 +444,14 @@ export const ProgressEventSchema = z.object({
     "proposal_approved",
     "proposal_rejected",
     "weekly_plan_generated",
-    "demo_loaded"
+    "demo_loaded",
+    "twin_recovered"
   ]),
   summary: z.string().min(3).max(300)
 });
 
 export const CareerDigitalTwinSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.union([z.literal(1), z.literal(2)]).default(2),
   profileId: z.string().min(1).max(80),
   displayName: z.string().trim().min(1).max(80),
   isDemoProfile: z.boolean().default(false),
@@ -404,6 +459,7 @@ export const CareerDigitalTwinSchema = z.object({
   updatedAt: z.string(),
   assessmentCompleted: z.boolean().default(false),
   assessment: AssessmentDataSchema,
+  demonstratedCompetencies: z.array(DemonstratedCompetencySchema).default([]),
   selectedCareerId: z.string().nullable().default(null),
   recommendations: z.array(CareerRecommendationSchema).default([]),
   analystSummary: z.string().default(""),
@@ -412,16 +468,42 @@ export const CareerDigitalTwinSchema = z.object({
   proposals: z.array(RoadmapRevisionProposalSchema).default([]),
   weeklyPlan: WeeklyActionPlanSchema.nullable().default(null),
   savedOpportunityIds: z.array(z.string()).default([]),
-  opportunityReadinessCache: z.record(
-    z.string(),
-    z.object({
-      personalisedRelevanceExplanation: z.string(),
-      readinessLevel: z.enum(["ready_now", "needs_targeted_prep", "stretch_goal"]),
-      missingSkills: z.array(z.string()),
-      recommendedPrepTasks: z.array(z.string()),
-      sourceMode: SourceModeSchema
-    })
-  ).default({}),
+  opportunityReadinessCache: z
+    .record(
+      z.string(),
+      z.object({
+        personalisedRelevanceExplanation: z.string(),
+        readinessLevel: z.enum(["ready_now", "needs_targeted_prep", "stretch_goal"]),
+        missingSkills: z.array(z.string()),
+        recommendedPrepTasks: z.array(z.string()),
+        sourceMode: SourceModeSchema
+      })
+    )
+    .default({}),
   mentorMessages: z.array(MentorMessageSchema).default([]),
   progressEvents: z.array(ProgressEventSchema).default([])
+});
+
+export const KnowledgeRecordSchema = z.object({
+  id: z.string().min(1).max(80),
+  category: z.enum([
+    "career_pathway",
+    "stream_pathway",
+    "entrance_exam",
+    "learning_resource",
+    "scholarship_portal"
+  ]),
+  title: z.string().min(2).max(160),
+  domain: CareerDomainSchema,
+  stages: z.array(EducationStageSchema).min(1),
+  region: z.string().min(2).max(80),
+  summary: z.string().min(10).max(500),
+  prerequisites: z.array(z.string().max(180)),
+  keySubjects: z.array(z.string().max(80)),
+  coreSkills: z.array(z.string().max(80)),
+  estimatedCostNote: z.string().min(3).max(200),
+  sourceUrl: z.string().url(),
+  verifiedAt: z.string(),
+  verificationStatus: z.enum(["verified_official_source", "verified_curriculum_guide"]),
+  expiresAt: z.string().nullable()
 });

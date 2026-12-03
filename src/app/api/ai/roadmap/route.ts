@@ -27,7 +27,7 @@ const RoadmapReviseSchema = z.object({
   action: z.literal("revise"),
   assessment: AssessmentDataSchema,
   currentRoadmap: CareerRoadmapSchema,
-  newWeeklyHours: z.number().min(1).max(60),
+  newWeeklyHours: z.number().min(0).max(60),
   updatedConstraints: z.array(z.string().max(160)).max(20),
   revisionReason: z.string().min(3).max(300),
   extraPreparationTasks: z.array(z.string().max(200)).max(6).optional()

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  Award,
   CheckCircle2,
   Download,
   Loader2,
@@ -13,7 +14,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useCareerOps } from "@/components/providers/career-ops-provider";
-import { CareerDigitalTwinSchema } from "@/lib/validation/schemas";
+import { migrateAndRecoverTwin } from "@/lib/db/twin-store";
 import { STAGE_LABELS } from "@/lib/domain/career-engine";
 import { EducationStage, SkillConfidence } from "@/types/career-ops";
 
@@ -21,8 +22,8 @@ export default function ProfilePage() {
   const { twin, isHydrating, updateTwin, replaceTwin } = useCareerOps();
 
   const [displayName, setDisplayName] = useState("");
-  const [stage, setStage] = useState<EducationStage>("undergraduate");
-  const [weeklyHours, setWeeklyHours] = useState(10);
+  const [stage, setStage] = useState<EducationStage>("class_10");
+  const [weeklyHours, setWeeklyHours] = useState(6);
   const [location, setLocation] = useState("");
   const [goals, setGoals] = useState("");
   const [newSkill, setNewSkill] = useState("");
@@ -56,7 +57,7 @@ export default function ProfilePage() {
       assessment: {
         ...prev.assessment,
         educationStage: stage,
-        weeklyHoursAvailable: Math.min(60, Math.max(1, Number(weeklyHours) || 10)),
+        weeklyHoursAvailable: Math.min(60, Math.max(0, Number(weeklyHours))),
         location: location.trim(),
         longTermGoals: goals.trim() || "undecided"
       },
@@ -93,7 +94,7 @@ export default function ProfilePage() {
       };
     });
     setNewSkill("");
-    setStatusMsg(`Added skill "${clean}".`);
+    setStatusMsg(`Added self-reported skill "${clean}".`);
   };
 
   const handleRemoveSkill = async (name: string) => {
@@ -124,15 +125,18 @@ export default function ProfilePage() {
     try {
       const text = await file.text();
       const raw = JSON.parse(text);
-      const validated = CareerDigitalTwinSchema.safeParse(raw);
-      if (!validated.success) {
-        setStatusMsg("Import rejected: File failed CareerDigitalTwin schema validation.");
-        return;
-      }
-      await replaceTwin(validated.data);
-      setStatusMsg("Successfully imported and validated Career Digital Twin snapshot.");
+      const { twin: migrated, recoveredFromCorruption } = migrateAndRecoverTwin(
+        raw,
+        twin.profileId
+      );
+      await replaceTwin(migrated);
+      setStatusMsg(
+        recoveredFromCorruption
+          ? "Imported file had partial corruption — salvaged valid fields safely."
+          : "Successfully imported and validated Career Digital Twin v2 snapshot."
+      );
     } catch {
-      setStatusMsg("Import failed: Invalid JSON file.");
+      setStatusMsg("Import rejected: Invalid JSON file.");
     }
   };
 
@@ -142,10 +146,10 @@ export default function ProfilePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              My Profile · Career Digital Twin
+              Career Digital Twin 2.0 Inspector
             </h1>
             <p className="text-sm text-muted mt-1">
-              Inspect, correct, or export every piece of structured context Career Ops maintains about you.
+              Inspect, edit, export, or verify every record personalising your Career Ops decisions.
             </p>
           </div>
 
@@ -153,12 +157,12 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-semibold"
             >
-              <Download className="w-3.5 h-3.5" /> Export JSON
+              <Download className="w-3.5 h-3.5" aria-hidden="true" /> Export JSON
             </button>
-            <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-medium cursor-pointer">
-              <Upload className="w-3.5 h-3.5" /> Import JSON
+            <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-semibold cursor-pointer">
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" /> Import JSON
               <input
                 type="file"
                 accept="application/json"
@@ -169,27 +173,32 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Local Persistence Disclosure */}
-        <div className="p-4 rounded-xl border border-border bg-surface flex items-start gap-2.5 text-xs">
-          <ShieldCheck className="w-4 h-4 text-success shrink-0 mt-0.5" />
+        <div className="p-4 rounded-xl border border-border bg-elevated/70 flex items-start gap-2.5 text-xs">
+          <ShieldCheck className="w-4 h-4 text-success shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <strong>Local Browser Persistence Disclosure:</strong> Your Career Digital Twin (<code>{twin.profileId}</code>) is stored locally in this browser via IndexedDB. It persists across reloads and navigation without sending private profile state to third-party databases, and is not automatically synced across separate devices unless you export/import JSON.
+            <strong>Data Minimisation & Local Storage:</strong> Profile{" "}
+            <code className="px-1 py-0.5 rounded bg-surface">{twin.profileId}</code>{" "}
+            (Schema v{twin.schemaVersion}) stays strictly inside this browser&apos;s IndexedDB with automatic corruption recovery.
           </div>
         </div>
 
         {statusMsg && (
-          <div className="p-3 rounded-lg bg-elevated text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-success" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="p-3 rounded-lg bg-success-subtle text-success text-xs font-medium flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
             {statusMsg}
           </div>
         )}
 
-        {/* Editable Core Fields */}
+        {/* Core Editable Fields */}
         <div className="p-6 rounded-xl border border-border bg-surface space-y-4">
-          <h2 className="text-sm font-semibold">Inspect & Correct Profile Context</h2>
+          <h2 className="text-sm font-bold">Core Profile Context</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
-              <label className="block font-medium mb-1" htmlFor="prof-name">
+              <label className="block font-semibold mb-1" htmlFor="prof-name">
                 Display Alias
               </label>
               <input
@@ -202,7 +211,7 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block font-medium mb-1" htmlFor="prof-stage">
+              <label className="block font-semibold mb-1" htmlFor="prof-stage">
                 Educational Stage
               </label>
               <select
@@ -220,13 +229,13 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block font-medium mb-1" htmlFor="prof-hours">
-                Weekly Study Hours ({weeklyHours}h/wk)
+              <label className="block font-semibold mb-1" htmlFor="prof-hours">
+                Weekly Study Hours ({weeklyHours}h/wk — 0 = Pause)
               </label>
               <input
                 id="prof-hours"
                 type="number"
-                min={1}
+                min={0}
                 max={60}
                 value={weeklyHours}
                 onChange={(e) => setWeeklyHours(Number(e.target.value))}
@@ -235,7 +244,7 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <label className="block font-medium mb-1" htmlFor="prof-loc">
+              <label className="block font-semibold mb-1" htmlFor="prof-loc">
                 Location
               </label>
               <input
@@ -248,8 +257,8 @@ export default function ProfilePage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block font-medium mb-1" htmlFor="prof-goals">
-                Long-Term Goals
+              <label className="block font-semibold mb-1" htmlFor="prof-goals">
+                Current Goal / Open Question
               </label>
               <textarea
                 id="prof-goals"
@@ -265,75 +274,110 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={handleSaveProfileEdits}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-accent-foreground text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cta text-cta-foreground text-xs font-semibold"
             >
-              <Save className="w-3.5 h-3.5" /> Save Profile Corrections
+              <Save className="w-3.5 h-3.5" aria-hidden="true" /> Save Corrections
             </button>
           </div>
         </div>
 
-        {/* Skills & Confidence Inventory */}
-        <div className="p-6 rounded-xl border border-border bg-surface space-y-4">
-          <h2 className="text-sm font-semibold">
-            Skills & Confidence Matrix ({twin.assessment.existingSkills.length})
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {twin.assessment.existingSkills.map((sk) => (
-              <span
-                key={sk.name}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background border border-border text-xs"
-              >
-                <span className="font-medium">{sk.name}</span>
-                <span className="text-muted">({sk.confidence})</span>
-                {sk.verifiedByMilestone && (
-                  <span className="px-1.5 py-0.5 rounded bg-success-subtle text-success text-[10px]">
-                    Milestone Verified
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleRemoveSkill(sk.name)}
-                  aria-label={`Remove ${sk.name}`}
-                  className="text-muted hover:text-danger"
+        {/* Demonstrated Competencies vs. Self-Reported Skills */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <section className="p-5 rounded-xl border border-border bg-surface space-y-3">
+            <h2 className="text-sm font-bold flex items-center gap-1.5">
+              <Award className="w-4 h-4 text-success" aria-hidden="true" />
+              Demonstrated Competencies ({twin.demonstratedCompetencies.length})
+            </h2>
+            <p className="text-xs text-muted">
+              Earned automatically by completing all tasks inside roadmap milestones.
+            </p>
+            {twin.demonstratedCompetencies.length === 0 ? (
+              <div className="p-4 rounded-lg bg-elevated/60 text-xs text-muted">
+                No milestone-verified competencies yet. Complete Milestone 1 in your Roadmap to earn verified evidence.
+              </div>
+            ) : (
+              <ul className="space-y-2 text-xs">
+                {twin.demonstratedCompetencies.map((comp) => (
+                  <li
+                    key={`${comp.milestoneId}-${comp.skill}`}
+                    className="p-2.5 rounded-lg bg-success-subtle/40 border border-success/30 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="font-semibold text-foreground">{comp.skill}</div>
+                      <div className="text-[11px] text-muted">
+                        Via: {comp.milestoneTitle}
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-success-subtle text-success text-[10px] font-semibold">
+                      Verified
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="p-5 rounded-xl border border-border bg-surface space-y-3">
+            <h2 className="text-sm font-bold">
+              Self-Reported Skills ({twin.assessment.existingSkills.length})
+            </h2>
+            <p className="text-xs text-muted">
+              Skills and hobbies you reported during onboarding or profile edits.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {twin.assessment.existingSkills.map((sk) => (
+                <span
+                  key={sk.name}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-elevated text-xs"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </span>
-            ))}
-          </div>
+                  <span className="font-medium">{sk.name}</span>
+                  <span className="text-muted">({sk.confidence})</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSkill(sk.name)}
+                    aria-label={`Remove ${sk.name}`}
+                    className="text-muted hover:text-danger"
+                  >
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap gap-2 pt-2">
-            <input
-              type="text"
-              value={newSkill}
-              onChange={(e) => setNewSkill(e.target.value)}
-              placeholder="Add skill..."
-              className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-xs"
-            />
-            <select
-              value={newSkillConf}
-              onChange={(e) => setNewSkillConf(e.target.value as SkillConfidence)}
-              aria-label="New skill confidence"
-              className="px-3 py-2 rounded-lg border border-border bg-background text-xs"
-            >
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
-            <button
-              type="button"
-              onClick={handleAddSkill}
-              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-elevated hover:bg-border text-xs font-medium"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add
-            </button>
-          </div>
+            <div className="flex flex-wrap sm:flex-nowrap gap-2 pt-2">
+              <input
+                type="text"
+                aria-label="Add self-reported skill"
+                value={newSkill}
+                onChange={(e) => setNewSkill(e.target.value)}
+                placeholder="Add skill..."
+                className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-xs"
+              />
+              <select
+                value={newSkillConf}
+                onChange={(e) => setNewSkillConf(e.target.value as SkillConfidence)}
+                aria-label="Self-reported confidence"
+                className="px-2.5 py-2 rounded-lg border border-border bg-background text-xs"
+              >
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleAddSkill}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-elevated hover:bg-border text-xs font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add
+              </button>
+            </div>
+          </section>
         </div>
 
-        {/* Full Chronological Progress History */}
+        {/* Chronological Decision History */}
         <div className="p-6 rounded-xl border border-border bg-surface space-y-3">
-          <h2 className="text-sm font-semibold">
-            Progress & Decision History ({twin.progressEvents.length})
+          <h2 className="text-sm font-bold">
+            Decision & Progress Audit Log ({twin.progressEvents.length})
           </h2>
           <ul className="divide-y divide-border text-xs max-h-72 overflow-y-auto">
             {twin.progressEvents.map((evt) => (

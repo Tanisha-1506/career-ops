@@ -14,9 +14,9 @@ import { AppShell } from "@/components/app-shell";
 import { useCareerOps } from "@/components/providers/career-ops-provider";
 import { calculateRoadmapProgress, STAGE_LABELS } from "@/lib/domain/career-engine";
 import {
-  buildOfflineDemoMentorReply,
-  buildOfflineDemoRevisionProposal
-} from "@/lib/domain/demo-profiles";
+  generateDeterministicMentorReply,
+  generateDeterministicRevisionProposal
+} from "@/lib/domain/intelligence";
 import { MentorMessage, SpecialistRole } from "@/types/career-ops";
 
 const SPECIALIST_LABELS: Record<SpecialistRole, string> = {
@@ -28,10 +28,10 @@ const SPECIALIST_LABELS: Record<SpecialistRole, string> = {
 };
 
 const QUICK_PROMPTS = [
-  "What is my highest-leverage Next Best Action this week?",
-  "Explain my biggest skill gaps and how to close them on a free budget.",
-  "My weekly study hours dropped to 6h due to semester exams—how should my plan adapt?",
-  "Which opportunities should I prepare for now versus later?"
+  "How should I compare MPC, BiPC, Commerce, and Design streams calmly?",
+  "My board/semester exams are starting — should I set a 0h/week study pause?",
+  "What is my highest-priority unlocked exploration step this week?",
+  "Which verified scholarships or exhibitions match my current stage?"
 ];
 
 export default function MentorPage() {
@@ -52,7 +52,9 @@ export default function MentorPage() {
   }
 
   const progress = calculateRoadmapProgress(twin.activeRoadmap);
-  const selectedRec = twin.recommendations.find((r) => r.id === twin.selectedCareerId);
+  const selectedRec = twin.recommendations.find(
+    (r) => r.id === twin.selectedCareerId
+  );
 
   const handleSend = async (customPrompt?: string) => {
     const text = (customPrompt ?? input).trim();
@@ -74,7 +76,7 @@ export default function MentorPage() {
       }));
 
       if (!aiStatus.verifiedLive) {
-        const offlineReply = buildOfflineDemoMentorReply(text, twinWithUserMsg);
+        const offlineReply = generateDeterministicMentorReply(text, twinWithUserMsg);
         const assistantMsg: MentorMessage = {
           id: `msg-a-${Date.now() + 1}`,
           role: "assistant",
@@ -85,7 +87,7 @@ export default function MentorPage() {
           keyTakeaways: offlineReply.keyTakeaways,
           suggestedNextSteps: offlineReply.suggestedNextSteps,
           suggestRoadmapRevisionReason: offlineReply.suggestRoadmapRevisionReason,
-          sourceMode: "offline_demo_fallback"
+          sourceMode: "deterministic_offline"
         };
         await updateTwin((prev) => ({
           ...prev,
@@ -106,7 +108,7 @@ export default function MentorPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        const fallbackReply = buildOfflineDemoMentorReply(text, twinWithUserMsg);
+        const fallbackReply = generateDeterministicMentorReply(text, twinWithUserMsg);
         const assistantMsg: MentorMessage = {
           id: `msg-a-${Date.now() + 1}`,
           role: "assistant",
@@ -117,7 +119,7 @@ export default function MentorPage() {
           keyTakeaways: fallbackReply.keyTakeaways,
           suggestedNextSteps: fallbackReply.suggestedNextSteps,
           suggestRoadmapRevisionReason: fallbackReply.suggestRoadmapRevisionReason,
-          sourceMode: "offline_demo_fallback"
+          sourceMode: "deterministic_offline"
         };
         await updateTwin((prev) => ({
           ...prev,
@@ -154,8 +156,11 @@ export default function MentorPage() {
       router.push("/discover");
       return;
     }
-    const targetHours = Math.max(4, twin.activeRoadmap.weeklyHoursTarget - 4);
-    const proposal = buildOfflineDemoRevisionProposal(
+    const targetHours =
+      reason.toLowerCase().includes("pause") || reason.toLowerCase().includes("0h")
+        ? 0
+        : Math.max(0, twin.activeRoadmap.weeklyHoursTarget - 3);
+    const proposal = generateDeterministicRevisionProposal(
       twin.activeRoadmap,
       targetHours,
       reason
@@ -181,37 +186,37 @@ export default function MentorPage() {
       <div className="space-y-5 max-w-4xl">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            Personal AI Career Agent & Mentor
+            Context-Aware AI Career Mentor
           </h1>
           <p className="text-sm text-muted mt-1">
-            Central orchestrator routing your questions across 5 specialised capabilities grounded in your live Career Digital Twin.
+            Grounded in your Digital Twin profile, demonstrated competencies, active roadmap, and exam constraints.
           </p>
         </div>
 
-        {/* Grounded Context Inspector Strip */}
+        {/* Grounded Context Bar */}
         <div className="p-4 rounded-xl border border-border bg-surface text-xs grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <div className="text-muted">Active Twin</div>
-            <div className="font-semibold truncate">{twin.displayName}</div>
-            <div className="text-[11px] text-muted">
+            <div className="text-muted">Student Twin</div>
+            <div className="font-bold truncate">{twin.displayName}</div>
+            <div className="text-[11px] text-accent font-medium">
               {STAGE_LABELS[twin.assessment.educationStage]}
             </div>
           </div>
           <div>
-            <div className="text-muted">Selected Direction</div>
-            <div className="font-semibold truncate">
+            <div className="text-muted">Active Direction</div>
+            <div className="font-bold truncate">
               {selectedRec?.careerName ?? twin.activeRoadmap?.careerGoal ?? "Exploring"}
             </div>
           </div>
           <div>
             <div className="text-muted">Roadmap Execution</div>
-            <div className="font-semibold">
+            <div className="font-bold">
               {progress.completedTasks}/{progress.totalTasks} tasks ({progress.percentComplete}%)
             </div>
           </div>
           <div>
-            <div className="text-muted">Weekly Time & Budget</div>
-            <div className="font-semibold">
+            <div className="text-muted">Pace & Budget</div>
+            <div className="font-bold">
               {twin.assessment.weeklyHoursAvailable}h/wk ·{" "}
               {twin.assessment.learningBudget.replace(/_/g, " ")}
             </div>
@@ -226,7 +231,7 @@ export default function MentorPage() {
               type="button"
               onClick={() => handleSend(qp)}
               disabled={sending}
-              className="px-3 py-1.5 rounded-full border border-border bg-surface hover:bg-elevated text-xs text-muted hover:text-foreground transition-colors text-left"
+              className="px-3 py-1.5 rounded-full border border-border bg-elevated/70 hover:bg-elevated text-xs font-medium text-foreground transition-colors text-left"
             >
               {qp}
             </button>
@@ -234,15 +239,18 @@ export default function MentorPage() {
         </div>
 
         {/* Conversation Feed */}
-        <div className="p-4 sm:p-5 rounded-xl border border-border bg-surface min-h-[360px] max-h-[540px] overflow-y-auto space-y-4">
+        <div
+          aria-live="polite"
+          className="p-4 sm:p-5 rounded-xl border border-border bg-surface min-h-[340px] max-h-[520px] overflow-y-auto space-y-4"
+        >
           {twin.mentorMessages.length === 0 ? (
-            <div className="py-14 text-center space-y-2 text-muted text-xs">
-              <Sparkles className="w-7 h-7 text-accent mx-auto mb-2" />
-              <p className="font-medium text-foreground text-sm">
-                Ask anything about your pathways, skill gaps, study schedule, or opportunities.
+            <div className="py-12 text-center space-y-2 text-muted text-xs">
+              <Sparkles className="w-7 h-7 text-accent mx-auto mb-2" aria-hidden="true" />
+              <p className="font-bold text-foreground text-sm">
+                Ask about stream trade-offs, exam pauses, skill gaps, or verified opportunities.
               </p>
               <p>
-                Every answer inspects your Digital Twin context and respects approval guardrails.
+                Responses inspect your live Digital Twin and never modify your plan without approval.
               </p>
             </div>
           ) : (
@@ -251,38 +259,39 @@ export default function MentorPage() {
                 key={msg.id}
                 className={`p-4 rounded-xl border text-xs leading-relaxed space-y-3 ${
                   msg.role === "user"
-                    ? "bg-elevated/60 border-border ml-6 sm:ml-16"
+                    ? "bg-elevated border-border ml-4 sm:ml-14"
                     : "bg-background border-border mr-2 sm:mr-8"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold flex items-center gap-1.5">
+                  <span className="font-bold flex items-center gap-1.5">
                     {msg.role === "user" ? (
                       <>
-                        <User className="w-3.5 h-3.5 text-muted" /> {twin.displayName}
+                        <User className="w-3.5 h-3.5 text-accent" aria-hidden="true" />{" "}
+                        {twin.displayName}
                       </>
                     ) : (
                       <>
-                        <Bot className="w-3.5 h-3.5 text-accent" />
+                        <Bot className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                         Career Ops ·{" "}
                         {msg.specialistUsed
                           ? SPECIALIST_LABELS[msg.specialistUsed]
-                          : "Orchestrator"}
+                          : "Advisor"}
                       </>
                     )}
                   </span>
 
                   {msg.role === "assistant" && msg.sourceMode && (
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-medium ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                         msg.sourceMode === "live_gemini"
                           ? "bg-success-subtle text-success"
-                          : "bg-warning-subtle text-warning"
+                          : "bg-elevated text-accent"
                       }`}
                     >
                       {msg.sourceMode === "live_gemini"
                         ? "Live Gemini"
-                        : "Offline Demo Fixture"}
+                        : "Deterministic Offline Advisor"}
                     </span>
                   )}
                 </div>
@@ -302,7 +311,7 @@ export default function MentorPage() {
 
                 {msg.suggestedNextSteps && msg.suggestedNextSteps.length > 0 && (
                   <div>
-                    <span className="font-semibold">Suggested Actions: </span>
+                    <span className="font-semibold">Suggested Next Actions: </span>
                     <span className="text-muted">
                       {msg.suggestedNextSteps.join(" · ")}
                     </span>
@@ -310,18 +319,18 @@ export default function MentorPage() {
                 )}
 
                 {msg.suggestRoadmapRevisionReason && twin.activeRoadmap && (
-                  <div className="pt-2 border-t border-border flex items-center justify-between gap-3">
-                    <span className="text-warning font-medium">
-                      Suggested Revision Trigger: {msg.suggestRoadmapRevisionReason}
+                  <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-cta-text font-semibold">
+                      Detected Schedule Change: {msg.suggestRoadmapRevisionReason}
                     </span>
                     <button
                       type="button"
                       onClick={() =>
                         handleDraftProposalFromMentor(msg.suggestRoadmapRevisionReason!)
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-accent-foreground font-medium shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cta text-cta-foreground font-semibold shrink-0"
                     >
-                      <GitPullRequest className="w-3.5 h-3.5" />
+                      <GitPullRequest className="w-3.5 h-3.5" aria-hidden="true" />
                       Draft Proposal for Approval
                     </button>
                   </div>
@@ -331,7 +340,7 @@ export default function MentorPage() {
           )}
         </div>
 
-        {/* Message Composer */}
+        {/* Composer */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -341,22 +350,23 @@ export default function MentorPage() {
         >
           <input
             type="text"
+            aria-label="Message your AI Career Mentor"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask your AI Career Mentor (grounded in your profile & roadmap)..."
+            placeholder="Ask your AI Career Mentor..."
             className="flex-1 px-4 py-3 rounded-xl border border-border bg-surface text-sm"
           />
           <button
             type="submit"
             disabled={sending || !input.trim()}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-accent text-accent-foreground text-sm font-medium disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-cta text-cta-foreground text-sm font-semibold disabled:opacity-50"
           >
             {sending ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <Send className="w-4 h-4" />
+              <Send className="w-4 h-4" aria-hidden="true" />
             )}
-            Send
+            Ask Mentor
           </button>
         </form>
       </div>

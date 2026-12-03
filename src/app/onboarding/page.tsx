@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Loader2,
@@ -22,17 +23,15 @@ import {
   SkillEntry
 } from "@/types/career-ops";
 import { STAGE_LABELS } from "@/lib/domain/career-engine";
-import {
-  buildOfflineDemoRecommendations,
-  SYNTHETIC_TEST_ASSESSMENTS
-} from "@/lib/domain/demo-profiles";
+import { generateDeterministicRecommendations } from "@/lib/domain/intelligence";
+import { SYNTHETIC_TEST_ASSESSMENTS } from "@/lib/domain/demo-profiles";
 
 const INTEREST_SUGGESTIONS = [
+  "Biology & Human Health",
   "Mathematics",
-  "Technology",
-  "Healthcare & Biology",
+  "Technology & Computing",
   "Commerce & Financial Markets",
-  "Design & Visual Storytelling",
+  "Visual Storytelling & Design",
   "Law & Public Policy",
   "Scientific Research",
   "Business & Entrepreneurship",
@@ -41,13 +40,20 @@ const INTEREST_SUGGESTIONS = [
 ];
 
 const PREFERENCE_SUGGESTIONS = [
-  "Undecided — want clarity",
-  "High learning growth",
+  "Undecided — want stream/career clarity",
+  "Keep multiple strong options open",
   "Practical social impact",
+  "High learning growth",
   "Financial stability",
   "Research & deep analysis",
-  "Creative autonomy",
-  "Remote / flexible work"
+  "Creative autonomy"
+];
+
+const STEPS = [
+  { id: 1, title: "Stage & Alias", desc: "Where you are right now" },
+  { id: 2, title: "Subjects & Curiosity", desc: "What you study & enjoy" },
+  { id: 3, title: "Skills & Goals", desc: "Strengths & open questions" },
+  { id: 4, title: "Schedule & Budget", desc: "Realistic pace & exam windows" }
 ];
 
 type FollowUpQuestion = { id: string; question: string; hint?: string };
@@ -56,8 +62,9 @@ export default function OnboardingPage() {
   const router = useRouter();
   const { twin, isHydrating, aiStatus, updateTwin, loadDemoProfile } = useCareerOps();
 
+  const [step, setStep] = useState(1);
   const [displayName, setDisplayName] = useState("Explorer");
-  const [stage, setStage] = useState<EducationStage>("undergraduate");
+  const [stage, setStage] = useState<EducationStage>("class_10");
   const [subjectsInput, setSubjectsInput] = useState("");
   const [interests, setInterests] = useState<string[]>([]);
   const [customInterest, setCustomInterest] = useState("");
@@ -65,20 +72,23 @@ export default function OnboardingPage() {
   const [skillName, setSkillName] = useState("");
   const [skillConf, setSkillConf] = useState<SkillConfidence>("beginner");
   const [strengthsInput, setStrengthsInput] = useState("");
-  const [preferences, setPreferences] = useState<string[]>(["Undecided — want clarity"]);
+  const [preferences, setPreferences] = useState<string[]>([
+    "Undecided — want stream/career clarity"
+  ]);
   const [longTermGoals, setLongTermGoals] = useState("undecided");
-  const [weeklyHours, setWeeklyHours] = useState(10);
+  const [weeklyHours, setWeeklyHours] = useState(6);
   const [budget, setBudget] = useState<LearningBudget>("free_only");
   const [location, setLocation] = useState("");
   const [constraintsInput, setConstraintsInput] = useState("");
-  const [learningStyle, setLearningStyle] = useState<LearningStyle>("project_based");
+  const [unavailableInput, setUnavailableInput] = useState("");
+  const [learningStyle, setLearningStyle] = useState<LearningStyle>("mixed");
 
   const [followUpQuestions, setFollowUpQuestions] = useState<FollowUpQuestion[]>([]);
   const [followUpAnswers, setFollowUpAnswers] = useState<Record<string, string>>({});
   const [checkingFollowUp, setCheckingFollowUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [offerOfflineFallback, setOfferOfflineFallback] = useState(false);
 
   useEffect(() => {
     if (!twin) return;
@@ -90,13 +100,16 @@ export default function OnboardingPage() {
     setSkills(a.existingSkills);
     setStrengthsInput(a.strengths.join(", "));
     setPreferences(
-      a.careerPreferences.length > 0 ? a.careerPreferences : ["Undecided — want clarity"]
+      a.careerPreferences.length > 0
+        ? a.careerPreferences
+        : ["Undecided — want stream/career clarity"]
     );
     setLongTermGoals(a.longTermGoals || "undecided");
     setWeeklyHours(a.weeklyHoursAvailable);
     setBudget(a.learningBudget);
     setLocation(a.location);
     setConstraintsInput(a.constraints.join("; "));
+    setUnavailableInput((a.unavailableDates ?? []).join(", "));
     setLearningStyle(a.preferredLearningStyle);
   }, [twin]);
 
@@ -111,7 +124,10 @@ export default function OnboardingPage() {
       .filter(Boolean);
     const constraints = constraintsInput
       .split(";")
-      .flatMap((c) => c.split(","))
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const unavailableDates = unavailableInput
+      .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
 
@@ -123,7 +139,6 @@ export default function OnboardingPage() {
       }))
       .filter((qa) => qa.answer.length > 0);
 
-    // Avoid repeating questions
     const mergedMap = new Map<string, string>();
     for (const item of [...existingQA, ...newQA]) {
       mergedMap.set(item.question, item.answer);
@@ -137,18 +152,33 @@ export default function OnboardingPage() {
       strengths,
       careerPreferences: preferences,
       longTermGoals: longTermGoals.trim() || "undecided",
-      weeklyHoursAvailable: Math.min(60, Math.max(1, Number(weeklyHours) || 10)),
+      weeklyHoursAvailable: Math.min(60, Math.max(0, Number(weeklyHours))),
       learningBudget: budget,
       location: location.trim(),
       constraints,
       preferredLearningStyle: learningStyle,
+      unavailableDates,
       followUpQA: Array.from(mergedMap.entries())
         .slice(0, 8)
         .map(([question, answer]) => ({ question, answer }))
     };
   };
 
-  const toggleChip = (list: string[], setList: (v: string[]) => void, value: string) => {
+  const handleSaveDraft = async () => {
+    const assessment = assembleAssessment();
+    await updateTwin((prev) => ({
+      ...prev,
+      displayName: displayName.trim() || prev.displayName,
+      assessment
+    }));
+    setSavedNotice("Progress saved locally — you can resume anytime.");
+  };
+
+  const toggleChip = (
+    list: string[],
+    setList: (v: string[]) => void,
+    value: string
+  ) => {
     if (list.includes(value)) {
       setList(list.filter((i) => i !== value));
     } else {
@@ -167,12 +197,18 @@ export default function OnboardingPage() {
     setSkillName("");
   };
 
-  const loadPreset = (presetKey: "class10Explorer" | "nonTechHealthcareCommerce") => {
+  const loadPreset = async (
+    presetKey: "class10" | "secondYearEngineering" | "nonTechHealthcareCommerce"
+  ) => {
+    if (presetKey === "class10") {
+      await loadDemoProfile("class10");
+      return;
+    }
     const p = SYNTHETIC_TEST_ASSESSMENTS[presetKey];
     if (!p) return;
     setDisplayName(
-      presetKey === "class10Explorer"
-        ? "Meera (Class 10 Explorer)"
+      presetKey === "secondYearEngineering"
+        ? "Aarav (2nd-Yr Engineering)"
         : "Rohan (B.Com Finance & Policy)"
     );
     setStage(p.educationStage);
@@ -202,51 +238,49 @@ export default function OnboardingPage() {
       const data = await res.json();
       if (!res.ok) {
         setErrorBanner(data.error || "Live AI follow-up unavailable.");
-        setOfferOfflineFallback(true);
         return;
       }
-      if (data.needsFollowUp && Array.isArray(data.questions) && data.questions.length > 0) {
-        // Filter out already answered questions
+      if (data.needsFollowUp && Array.isArray(data.questions)) {
         const answeredSet = new Set(
           (twin?.assessment.followUpQA ?? []).map((q) => q.question.toLowerCase())
         );
-        const fresh = (data.questions as FollowUpQuestion[]).filter(
-          (q) => !answeredSet.has(q.question.toLowerCase())
+        setFollowUpQuestions(
+          (data.questions as FollowUpQuestion[]).filter(
+            (q) => !answeredSet.has(q.question.toLowerCase())
+          )
         );
-        setFollowUpQuestions(fresh);
       } else {
         setFollowUpQuestions([]);
       }
     } catch {
       setErrorBanner("Network error reaching AI follow-up endpoint.");
-      setOfferOfflineFallback(true);
     } finally {
       setCheckingFollowUp(false);
     }
   };
 
-  const handleSubmitAssessment = async (useOfflineFallback = false) => {
+  const handleSubmitAssessment = async (useDeterministicOffline = false) => {
     setErrorBanner(null);
     setSubmitting(true);
     const assessment = assembleAssessment();
     const now = new Date().toISOString();
 
     try {
-      if (useOfflineFallback) {
-        const offline = buildOfflineDemoRecommendations(assessment);
+      if (useDeterministicOffline || !aiStatus.verifiedLive) {
+        const det = generateDeterministicRecommendations(assessment);
         await updateTwin((prev) => ({
           ...prev,
           displayName: displayName.trim() || prev.displayName,
           assessmentCompleted: true,
           assessment,
-          recommendations: offline.recommendations,
-          analystSummary: offline.analystSummary,
+          recommendations: det.recommendations,
+          analystSummary: det.analystSummary,
           progressEvents: [
             {
               id: `evt-${Date.now()}`,
               timestamp: now,
               type: "assessment_completed",
-              summary: `Completed assessment (${STAGE_LABELS[assessment.educationStage]}) and generated ${offline.recommendations.length} pathways via Labelled Offline Demo Engine.`
+              summary: `Completed assessment (${STAGE_LABELS[assessment.educationStage]}) and generated ${det.recommendations.length} pathways via Deterministic Knowledge Engine.`
             },
             ...prev.progressEvents
           ]
@@ -264,11 +298,8 @@ export default function OnboardingPage() {
 
       if (!res.ok) {
         setErrorBanner(
-          data.error ||
-            "Live Gemini API could not complete career discovery. You can configure GEMINI_API_KEY or continue with the explicitly labelled Offline Demo Engine."
+          `${data.error || "Live Gemini unavailable."} Click "Generate via Deterministic Knowledge Engine" to continue without losing any inputs.`
         );
-        setOfferOfflineFallback(true);
-        // Still save the student's assessment inputs so zero work is lost!
         await updateTwin((prev) => ({
           ...prev,
           displayName: displayName.trim() || prev.displayName,
@@ -290,7 +321,7 @@ export default function OnboardingPage() {
             id: `evt-${Date.now()}`,
             timestamp: now,
             type: "assessment_completed",
-            summary: `Completed assessment and generated ${data.recommendations.length} live Gemini career pathways (${data.modelUsed}).`
+            summary: `Completed assessment and generated ${data.recommendations.length} live Gemini pathways (${data.modelUsed}).`
           },
           ...prev.progressEvents
         ]
@@ -299,7 +330,6 @@ export default function OnboardingPage() {
       router.push("/discover");
     } catch {
       setErrorBanner("Failed to reach server endpoint. Your inputs were saved locally.");
-      setOfferOfflineFallback(true);
     } finally {
       setSubmitting(false);
     }
@@ -315,462 +345,585 @@ export default function OnboardingPage() {
     );
   }
 
+  const isEarlyStage = stage === "class_10" || stage === "intermediate";
+
   return (
     <AppShell>
       <div className="space-y-6 max-w-4xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
-              Structured Career Discovery Assessment
+              Progressive Career & Stream Assessment
             </h1>
             <p className="text-sm text-muted mt-1">
-              Undecided or unknown answers are completely welcome. Only career-relevant context is collected and stored locally in your browser.
+              Undecided answers are welcome. Every field explains why it helps and stays private in your browser.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={async () => {
-                await loadDemoProfile();
-              }}
-              className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-medium"
+              onClick={() => loadPreset("class10")}
+              className="px-3 py-1.5 rounded-lg bg-elevated hover:bg-border text-accent text-xs font-semibold"
             >
-              Fill 2nd-Yr Eng Demo
+              Load Class 10 Persona
             </button>
             <button
               type="button"
-              onClick={() => loadPreset("class10Explorer")}
+              onClick={() => loadPreset("secondYearEngineering")}
               className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-medium"
             >
-              Fill Class 10 Sample
+              Load 2nd-Yr Eng
             </button>
             <button
               type="button"
               onClick={() => loadPreset("nonTechHealthcareCommerce")}
               className="px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-medium"
             >
-              Fill Commerce/Policy Sample
+              Load Commerce/Policy
             </button>
           </div>
         </div>
 
-        {(stage === "class_10" || stage === "intermediate") && (
-          <div className="p-4 rounded-xl border border-accent/40 bg-accent-subtle text-xs leading-relaxed">
-            <strong className="text-foreground">Exploratory Stage Mode Active:</strong>{" "}
-            Because you selected <strong>{STAGE_LABELS[stage]}</strong>, Career Ops frames all recommendations as low-risk exploration and stream literacy rather than permanent life decisions.
+        {/* Accessible Step Indicator */}
+        <nav aria-label="Assessment Steps" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {STEPS.map((s) => {
+            const active = step === s.id;
+            const done = step > s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setStep(s.id)}
+                aria-current={active ? "step" : undefined}
+                className={`p-3 rounded-xl border text-left transition-colors ${
+                  active
+                    ? "border-accent bg-accent text-accent-foreground"
+                    : done
+                    ? "border-secondary/40 bg-elevated text-foreground"
+                    : "border-border bg-surface text-muted hover:text-foreground"
+                }`}
+              >
+                <div className="text-xs font-bold">
+                  Step {s.id}: {s.title}
+                </div>
+                <div
+                  className={`text-[11px] mt-0.5 ${
+                    active ? "text-accent-foreground/85" : "text-muted"
+                  }`}
+                >
+                  {s.desc}
+                </div>
+              </button>
+            );
+          })}
+        </nav>
+
+        {isEarlyStage && (
+          <div className="p-4 rounded-xl border border-secondary/40 bg-elevated text-xs leading-relaxed">
+            <strong className="text-accent">Class 10 / Secondary Exploration Mode:</strong>{" "}
+            Recommendations will compare broad streams (MPC, BiPC, Commerce, Design/Humanities, Vocational) as low-risk exploration—never locking you into a permanent adult job title.
+          </div>
+        )}
+
+        {savedNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="p-3 rounded-lg bg-success-subtle text-success text-xs font-medium flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {savedNotice}
           </div>
         )}
 
         {errorBanner && (
-          <div className="p-4 rounded-xl border border-warning/40 bg-warning-subtle space-y-3">
-            <div className="flex items-start gap-2.5 text-xs">
-              <AlertCircle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+          <div
+            role="alert"
+            className="p-4 rounded-xl border border-warning/40 bg-warning-subtle space-y-3 text-xs"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-warning shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <div className="font-semibold text-foreground">Live Gemini Notice</div>
+                <div className="font-semibold text-foreground">Service Notice</div>
                 <p className="text-muted mt-0.5">{errorBanner}</p>
               </div>
             </div>
-            {offerOfflineFallback && (
-              <button
-                type="button"
-                onClick={() => handleSubmitAssessment(true)}
-                disabled={submitting}
-                className="px-4 py-2 rounded-lg bg-surface border border-border hover:bg-elevated text-xs font-medium"
-              >
-                Continue with Explicitly Labelled Offline Demo Engine →
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => handleSubmitAssessment(true)}
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg bg-accent text-accent-foreground font-semibold"
+            >
+              Generate via Deterministic Knowledge Engine →
+            </button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 p-6 rounded-xl border border-border bg-surface">
-          <div>
-            <label className="block text-xs font-medium mb-1.5" htmlFor="displayName">
-              Profile Alias (No full legal name required)
-            </label>
-            <input
-              id="displayName"
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="e.g., Aarav"
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium mb-1.5" htmlFor="stage">
-              1. Current Educational / Career Stage
-            </label>
-            <select
-              id="stage"
-              value={stage}
-              onChange={(e) => setStage(e.target.value as EducationStage)}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            >
-              {Object.entries(STAGE_LABELS).map(([val, label]) => (
-                <option key={val} value={val}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-xs font-medium mb-1.5" htmlFor="subjects">
-              2. Subjects Studied (comma-separated, or leave blank if undecided)
-            </label>
-            <input
-              id="subjects"
-              type="text"
-              value={subjectsInput}
-              onChange={(e) => setSubjectsInput(e.target.value)}
-              placeholder="e.g., Mathematics, Python, Physics, Economics, Biology, Design..."
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <span className="block text-xs font-medium mb-2">
-              3. Interests Across Domains (select any or add your own)
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {INTEREST_SUGGESTIONS.map((item) => {
-                const selected = interests.includes(item);
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => toggleChip(interests, setInterests, item)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                      selected
-                        ? "bg-accent text-accent-foreground border-accent"
-                        : "bg-background text-muted border-border hover:text-foreground"
-                    }`}
-                  >
-                    {item}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-2.5 flex gap-2">
-              <input
-                type="text"
-                value={customInterest}
-                onChange={(e) => setCustomInterest(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    if (customInterest.trim()) {
-                      toggleChip(interests, setInterests, customInterest.trim());
-                      setCustomInterest("");
-                    }
-                  }
-                }}
-                placeholder="Add another interest..."
-                className="flex-1 px-3 py-1.5 rounded-lg border border-border bg-background text-xs"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  if (customInterest.trim()) {
-                    toggleChip(interests, setInterests, customInterest.trim());
-                    setCustomInterest("");
-                  }
-                }}
-                className="px-3 py-1.5 rounded-lg border border-border bg-elevated text-xs font-medium"
-              >
-                Add
-              </button>
-            </div>
-          </div>
-
-          <div className="md:col-span-2">
-            <span className="block text-xs font-medium mb-1.5">
-              4. Existing Skills & Self-Reported Confidence (optional)
-            </span>
-            <div className="flex flex-wrap sm:flex-nowrap gap-2">
-              <input
-                type="text"
-                value={skillName}
-                onChange={(e) => setSkillName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addSkill();
-                  }
-                }}
-                placeholder="e.g., Python, Public Speaking, Accounting, Sketching..."
-                className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-xs"
-              />
-              <select
-                value={skillConf}
-                onChange={(e) => setSkillConf(e.target.value as SkillConfidence)}
-                aria-label="Skill confidence"
-                className="px-3 py-2 rounded-lg border border-border bg-background text-xs"
-              >
-                <option value="beginner">Beginner</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
-              </select>
-              <button
-                type="button"
-                onClick={addSkill}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-elevated hover:bg-border text-xs font-medium"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Skill
-              </button>
-            </div>
-            {skills.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {skills.map((sk) => (
-                  <span
-                    key={sk.name}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-elevated text-xs"
-                  >
-                    <span className="font-medium">{sk.name}</span>
-                    <span className="text-muted">({sk.confidence})</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${sk.name}`}
-                      onClick={() => setSkills(skills.filter((s) => s.name !== sk.name))}
-                      className="text-muted hover:text-danger"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </span>
-                ))}
+        {/* Step Content Card */}
+        <div className="p-5 sm:p-6 rounded-xl border border-border bg-surface space-y-5">
+          {step === 1 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className="block text-xs font-semibold mb-1" htmlFor="displayName">
+                  First Name or Nickname (Privacy-first — no full name needed)
+                </label>
+                <p className="text-[11px] text-muted mb-2">
+                  Used only to label your local Career Digital Twin in this browser.
+                </p>
+                <input
+                  id="displayName"
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="e.g., Ananya"
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                />
               </div>
-            )}
-          </div>
 
-          <div>
-            <label className="block text-xs font-medium mb-1.5" htmlFor="strengths">
-              5. Self-Reported Strengths (comma-separated)
-            </label>
-            <input
-              id="strengths"
-              type="text"
-              value={strengthsInput}
-              onChange={(e) => setStrengthsInput(e.target.value)}
-              placeholder="e.g., Logical reasoning, Empathy, Writing, Consistency"
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            />
-          </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1" htmlFor="stage">
+                  Current Educational Stage
+                </label>
+                <p className="text-[11px] text-muted mb-2">
+                  Adapts eligibility filters and exploratory vs. specialisation depth.
+                </p>
+                <select
+                  id="stage"
+                  value={stage}
+                  onChange={(e) => setStage(e.target.value as EducationStage)}
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                >
+                  {Object.entries(STAGE_LABELS).map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div>
-            <label className="block text-xs font-medium mb-1.5" htmlFor="location">
-              6. Location (optional, for regional scholarships/events)
-            </label>
-            <input
-              id="location"
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="e.g., Hyderabad, India"
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <span className="block text-xs font-medium mb-2">7. Career Preferences</span>
-            <div className="flex flex-wrap gap-2">
-              {PREFERENCE_SUGGESTIONS.map((pref) => {
-                const selected = preferences.includes(pref);
-                return (
-                  <button
-                    key={pref}
-                    type="button"
-                    onClick={() => toggleChip(preferences, setPreferences, pref)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                      selected
-                        ? "bg-accent text-accent-foreground border-accent"
-                        : "bg-background text-muted border-border hover:text-foreground"
-                    }`}
-                  >
-                    {pref}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="md:col-span-2">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium" htmlFor="goals">
-                8. Long-Term Goals (or click &quot;Mark Undecided&quot;)
-              </label>
-              <button
-                type="button"
-                onClick={() => setLongTermGoals("undecided")}
-                className="text-xs text-accent hover:underline"
-              >
-                Mark Undecided
-              </button>
-            </div>
-            <textarea
-              id="goals"
-              rows={2}
-              value={longTermGoals}
-              onChange={(e) => setLongTermGoals(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium mb-1.5" htmlFor="hours">
-              9. Weekly Learning Time Available: <strong>{weeklyHours} hrs/week</strong>
-            </label>
-            <input
-              id="hours"
-              type="range"
-              min={2}
-              max={40}
-              value={weeklyHours}
-              onChange={(e) => setWeeklyHours(Number(e.target.value))}
-              className="w-full accent-[#8B5CF6]"
-            />
-            <div className="flex justify-between text-[11px] text-muted mt-1">
-              <span>2h (Exam weeks)</span>
-              <span>10h (Balanced)</span>
-              <span>25h+ (Intensive)</span>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium mb-1.5" htmlFor="budget">
-              10. Learning Budget
-            </label>
-            <select
-              id="budget"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value as LearningBudget)}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            >
-              <option value="free_only">Free tools & resources only (₹0)</option>
-              <option value="low_under_2000_inr">Low budget (under ₹2,000)</option>
-              <option value="moderate">Moderate budget</option>
-              <option value="flexible">Flexible</option>
-              <option value="undecided">Undecided / Unknown</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium mb-1.5" htmlFor="style">
-              11. Preferred Learning Style
-            </label>
-            <select
-              id="style"
-              value={learningStyle}
-              onChange={(e) => setLearningStyle(e.target.value as LearningStyle)}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            >
-              <option value="project_based">Hands-on projects & building</option>
-              <option value="structured_courses">Structured syllabus / courses</option>
-              <option value="video_visual">Visual & video walkthroughs</option>
-              <option value="reading_documentation">Official docs, books & articles</option>
-              <option value="mixed">Mixed</option>
-              <option value="undecided">Undecided</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium mb-1.5" htmlFor="constraints">
-              12. Key Constraints (semicolon or comma separated)
-            </label>
-            <input
-              id="constraints"
-              type="text"
-              value={constraintsInput}
-              onChange={(e) => setConstraintsInput(e.target.value)}
-              placeholder="e.g., No portfolio yet; Semester exams in May; Free resources only"
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            />
-          </div>
-        </div>
-
-        {/* Optional Conversational AI Follow-up Section */}
-        <div className="p-5 rounded-xl border border-border bg-surface space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-accent" />
-                Optional AI Clarification Check
-              </h2>
-              <p className="text-xs text-muted mt-0.5">
-                Let the Career Analyst check if 1–2 brief follow-up questions would sharpen your recommendations before generating pathways.
-              </p>
-            </div>
-            {aiStatus.verifiedLive && (
-              <button
-                type="button"
-                onClick={handleAskFollowUp}
-                disabled={checkingFollowUp}
-                className="px-3.5 py-2 rounded-lg border border-border bg-elevated hover:bg-border text-xs font-medium shrink-0"
-              >
-                {checkingFollowUp ? "Checking..." : "Check Follow-Up Questions"}
-              </button>
-            )}
-          </div>
-
-          {followUpQuestions.length > 0 && (
-            <div className="space-y-3 pt-2 border-t border-border">
-              {followUpQuestions.map((q) => (
-                <div key={q.id}>
-                  <label className="block text-xs font-medium mb-1">{q.question}</label>
-                  {q.hint && <p className="text-[11px] text-muted mb-1.5">{q.hint}</p>}
-                  <input
-                    type="text"
-                    value={followUpAnswers[q.id] ?? ""}
-                    onChange={(e) =>
-                      setFollowUpAnswers({ ...followUpAnswers, [q.id]: e.target.value })
-                    }
-                    placeholder="Your answer (or leave blank if unsure)..."
-                    className="w-full px-3 py-2 rounded-lg border border-border bg-background text-xs"
-                  />
-                </div>
-              ))}
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold mb-1" htmlFor="location">
+                  City / State / Country (Optional)
+                </label>
+                <p className="text-[11px] text-muted mb-2">
+                  Used only to check regional scholarships and exhibitions (e.g., India / Hyderabad).
+                </p>
+                <input
+                  id="location"
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g., Hyderabad, India"
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                />
+              </div>
             </div>
           )}
-        </div>
 
-        {/* Submit Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="text-xs text-muted flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-success" />
-            <span>Saves directly to your Career Digital Twin.</span>
-          </div>
+          {step === 2 && (
+            <div className="space-y-5">
+              <div>
+                <label className="block text-xs font-semibold mb-1" htmlFor="subjects">
+                  {isEarlyStage
+                    ? "School Subjects You Enjoy Most (comma-separated)"
+                    : "Subjects Studied / Major Coursework (comma-separated)"}
+                </label>
+                <p className="text-[11px] text-muted mb-2">
+                  Helps check subject prerequisites across Science, Commerce, Design, and Technical streams.
+                </p>
+                <input
+                  id="subjects"
+                  type="text"
+                  value={subjectsInput}
+                  onChange={(e) => setSubjectsInput(e.target.value)}
+                  placeholder="e.g., Mathematics, Biology, Social Studies, Drawing, Python..."
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                />
+              </div>
 
-          <div className="flex flex-wrap gap-3">
-            {!aiStatus.verifiedLive && (
+              <fieldset>
+                <legend className="text-xs font-semibold mb-2">
+                  Areas of Curiosity (toggle any that sound interesting)
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {INTEREST_SUGGESTIONS.map((item) => {
+                    const selected = interests.includes(item);
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleChip(interests, setInterests, item)}
+                        className={`px-3 py-2 rounded-full text-xs font-medium border transition-colors ${
+                          selected
+                            ? "bg-accent text-accent-foreground border-accent"
+                            : "bg-elevated/60 text-foreground border-border hover:bg-elevated"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <input
+                    type="text"
+                    aria-label="Custom interest"
+                    value={customInterest}
+                    onChange={(e) => setCustomInterest(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (customInterest.trim()) {
+                          toggleChip(interests, setInterests, customInterest.trim());
+                          setCustomInterest("");
+                        }
+                      }
+                    }}
+                    placeholder="Add another curiosity..."
+                    className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (customInterest.trim()) {
+                        toggleChip(interests, setInterests, customInterest.trim());
+                        setCustomInterest("");
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-elevated hover:bg-border text-xs font-semibold"
+                  >
+                    Add
+                  </button>
+                </div>
+              </fieldset>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-5">
+              <div>
+                <span className="block text-xs font-semibold mb-1">
+                  Existing Hobbies or Skills (Optional — stored separately from milestone-verified skills)
+                </span>
+                <div className="flex flex-wrap sm:flex-nowrap gap-2 mt-2">
+                  <input
+                    type="text"
+                    aria-label="Skill or hobby name"
+                    value={skillName}
+                    onChange={(e) => setSkillName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addSkill();
+                      }
+                    }}
+                    placeholder="e.g., Sketching, Class 10 Math, Debate, Spreadsheets, Python..."
+                    className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-xs"
+                  />
+                  <select
+                    value={skillConf}
+                    onChange={(e) => setSkillConf(e.target.value as SkillConfidence)}
+                    aria-label="Skill confidence"
+                    className="px-3 py-2 rounded-lg border border-border bg-background text-xs"
+                  >
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={addSkill}
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-elevated hover:bg-border text-xs font-semibold"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add
+                  </button>
+                </div>
+                {skills.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {skills.map((sk) => (
+                      <span
+                        key={sk.name}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-elevated text-xs"
+                      >
+                        <span className="font-medium">{sk.name}</span>
+                        <span className="text-muted">({sk.confidence})</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${sk.name}`}
+                          onClick={() => setSkills(skills.filter((s) => s.name !== sk.name))}
+                          className="text-muted hover:text-danger p-0.5"
+                        >
+                          <Trash2 className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" htmlFor="strengths">
+                  Natural Strengths (comma-separated)
+                </label>
+                <input
+                  id="strengths"
+                  type="text"
+                  value={strengthsInput}
+                  onChange={(e) => setStrengthsInput(e.target.value)}
+                  placeholder="e.g., Curiosity, Observation, Logical puzzles, Clear writing"
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                />
+              </div>
+
+              <fieldset>
+                <legend className="text-xs font-semibold mb-2">
+                  What Matters Most to You?
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {PREFERENCE_SUGGESTIONS.map((pref) => {
+                    const selected = preferences.includes(pref);
+                    return (
+                      <button
+                        key={pref}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleChip(preferences, setPreferences, pref)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                          selected
+                            ? "bg-accent text-accent-foreground border-accent"
+                            : "bg-elevated/60 text-foreground border-border hover:bg-elevated"
+                        }`}
+                      >
+                        {pref}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold" htmlFor="goals">
+                    Current Goal or Question (or click &quot;Mark Undecided&quot;)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setLongTermGoals("undecided")}
+                    className="text-xs font-semibold text-accent hover:underline"
+                  >
+                    Mark Undecided
+                  </button>
+                </div>
+                <textarea
+                  id="goals"
+                  rows={2}
+                  value={longTermGoals}
+                  onChange={(e) => setLongTermGoals(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
+                />
+              </div>
+            </div>
+          )}
+
+          {step === 4 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" htmlFor="hours">
+                  Weekly Exploration / Study Hours:{" "}
+                  <strong className="text-accent">
+                    {weeklyHours} hrs/week {weeklyHours === 0 ? "(Exam Pause)" : ""}
+                  </strong>
+                </label>
+                <input
+                  id="hours"
+                  type="range"
+                  min={0}
+                  max={35}
+                  value={weeklyHours}
+                  onChange={(e) => setWeeklyHours(Number(e.target.value))}
+                  className="w-full accent-[#2B4C7E]"
+                />
+                <div className="flex justify-between text-[11px] text-muted mt-1">
+                  <span>0h (Pause)</span>
+                  <span>6h (Class 10 Safe)</span>
+                  <span>15h+</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" htmlFor="budget">
+                  Learning Budget
+                </label>
+                <select
+                  id="budget"
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value as LearningBudget)}
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                >
+                  <option value="free_only">Free resources only (₹0)</option>
+                  <option value="low_under_2000_inr">Low budget (under ₹2,000)</option>
+                  <option value="moderate">Moderate budget</option>
+                  <option value="flexible">Flexible</option>
+                  <option value="undecided">Undecided</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" htmlFor="style">
+                  Preferred Learning Style
+                </label>
+                <select
+                  id="style"
+                  value={learningStyle}
+                  onChange={(e) => setLearningStyle(e.target.value as LearningStyle)}
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                >
+                  <option value="mixed">Mixed (Visual + Hands-on)</option>
+                  <option value="project_based">Hands-on mini-projects</option>
+                  <option value="video_visual">Visual & diagrams</option>
+                  <option value="structured_courses">Structured textbook / syllabus</option>
+                  <option value="reading_documentation">Reading official guides</option>
+                  <option value="undecided">Undecided</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" htmlFor="unavailable">
+                  Exam / Unavailable Dates (Optional YYYY-MM-DD, comma-separated)
+                </label>
+                <input
+                  id="unavailable"
+                  type="text"
+                  value={unavailableInput}
+                  onChange={(e) => setUnavailableInput(e.target.value)}
+                  placeholder="e.g., 2026-12-10, 2026-12-11"
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold mb-1.5" htmlFor="constraints">
+                  Important Constraints (semicolon-separated)
+                </label>
+                <input
+                  id="constraints"
+                  type="text"
+                  value={constraintsInput}
+                  onChange={(e) => setConstraintsInput(e.target.value)}
+                  placeholder="e.g., Class 10 board exams in March; Free NCERT/official resources only"
+                  className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm"
+                />
+              </div>
+
+              {aiStatus.verifiedLive && (
+                <div className="md:col-span-2 p-4 rounded-xl bg-elevated/60 border border-border space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
+                        Optional AI Clarification Check
+                      </span>
+                      <p className="text-muted mt-0.5">
+                        Check if 1–2 non-repetitive follow-up questions would sharpen your recommendations.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAskFollowUp}
+                      disabled={checkingFollowUp}
+                      className="px-3.5 py-2 rounded-lg bg-surface border border-border text-xs font-semibold"
+                    >
+                      {checkingFollowUp ? "Checking..." : "Check Follow-Ups"}
+                    </button>
+                  </div>
+
+                  {followUpQuestions.map((q) => (
+                    <div key={q.id}>
+                      <label className="block text-xs font-semibold mb-1">
+                        {q.question}
+                      </label>
+                      <input
+                        type="text"
+                        value={followUpAnswers[q.id] ?? ""}
+                        onChange={(e) =>
+                          setFollowUpAnswers({ ...followUpAnswers, [q.id]: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-border bg-surface text-xs"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Step Navigation Bar */}
+          <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              {step > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => Math.max(1, s - 1))}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-background hover:bg-elevated text-xs font-semibold"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Previous
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => handleSubmitAssessment(true)}
-                disabled={submitting}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-border bg-surface hover:bg-elevated text-sm font-medium"
+                onClick={handleSaveDraft}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold text-accent hover:bg-elevated"
               >
-                Generate via Labelled Offline Demo Engine
+                Save Progress
               </button>
-            )}
+            </div>
 
-            <button
-              type="button"
-              onClick={() => handleSubmitAssessment(false)}
-              disabled={submitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-accent text-accent-foreground text-sm font-medium hover:opacity-95 disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Generating Career Pathways...
-                </>
-              ) : (
-                <>
-                  Generate Career Pathways (Live Gemini)
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            {step < 4 ? (
+              <button
+                type="button"
+                onClick={() => setStep((s) => Math.min(4, s + 1))}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-accent text-accent-foreground text-xs font-semibold"
+              >
+                Next Step <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <div className="flex flex-wrap gap-2.5">
+                {aiStatus.verifiedLive && (
+                  <button
+                    type="button"
+                    onClick={() => handleSubmitAssessment(true)}
+                    disabled={submitting}
+                    className="px-4 py-2.5 rounded-lg border border-border bg-elevated hover:bg-border text-xs font-semibold"
+                  >
+                    Run Deterministic Engine Only
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleSubmitAssessment(!aiStatus.verifiedLive)}
+                  disabled={submitting}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-cta text-cta-foreground text-sm font-semibold hover:opacity-95 disabled:opacity-60"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Evaluating Pathways...
+                    </>
+                  ) : aiStatus.verifiedLive ? (
+                    <>
+                      Explore Career Pathways (Live Gemini)
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </>
+                  ) : (
+                    <>
+                      Explore Stream & Career Pathways
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

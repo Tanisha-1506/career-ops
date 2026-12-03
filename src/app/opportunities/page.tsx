@@ -19,8 +19,17 @@ import { AppShell } from "@/components/app-shell";
 import { useCareerOps } from "@/components/providers/career-ops-provider";
 import { CURATED_OPPORTUNITIES } from "@/lib/domain/opportunities-catalog";
 import { evaluateOpportunityEligibility } from "@/lib/domain/career-engine";
-import { buildOfflineDemoRevisionProposal } from "@/lib/domain/demo-profiles";
+import {
+  evaluateDeterministicOpportunityReadiness,
+  generateDeterministicRevisionProposal
+} from "@/lib/domain/intelligence";
 import { OpportunityCategory, OpportunityItem } from "@/types/career-ops";
+
+const KIND_LABELS: Record<OpportunityItem["recordKind"], string> = {
+  recurring_opportunity: "Recurring Program",
+  reference_portal: "Official Directory / Portal",
+  demo_sample: "Demo Fixture"
+};
 
 export default function OpportunitiesPage() {
   const router = useRouter();
@@ -49,7 +58,9 @@ export default function OpportunitiesPage() {
     );
   }
 
-  const selectedCareer = twin.recommendations.find((r) => r.id === twin.selectedCareerId);
+  const selectedCareer = twin.recommendations.find(
+    (r) => r.id === twin.selectedCareerId
+  );
   const careerGoal =
     selectedCareer?.careerName ?? twin.activeRoadmap?.careerGoal ?? null;
 
@@ -65,7 +76,30 @@ export default function OpportunitiesPage() {
     return true;
   });
 
+  const handleRunDeterministicReadiness = async () => {
+    const detMap = evaluateDeterministicOpportunityReadiness(
+      twin.assessment,
+      twin.demonstratedCompetencies.map((c) => c.skill),
+      allOpportunities
+    );
+    await updateTwin((prev) => ({
+      ...prev,
+      opportunityReadinessCache: {
+        ...prev.opportunityReadinessCache,
+        ...detMap
+      }
+    }));
+    setRadarNote(
+      "Computed deterministic skill & stage readiness across all listed programs and official portals."
+    );
+  };
+
   const handleRunLiveAnalysis = async (includeLiveSearch: boolean) => {
+    if (!aiStatus.verifiedLive && !includeLiveSearch) {
+      await handleRunDeterministicReadiness();
+      return;
+    }
+
     setAnalysing(true);
     setRadarNote(null);
     try {
@@ -74,6 +108,7 @@ export default function OpportunitiesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           assessment: twin.assessment,
+          demonstratedSkills: twin.demonstratedCompetencies.map((c) => c.skill),
           careerGoal,
           includeLiveSearch,
           searchQuery
@@ -85,36 +120,34 @@ export default function OpportunitiesPage() {
         setLiveGrounded(data.liveGroundedItems);
       }
 
-      if (!res.ok) {
-        setRadarNote(
-          data.error ||
-            "Live Gemini readiness analysis unavailable (GEMINI_API_KEY missing). Deterministic eligibility filtering remains active."
-        );
-        return;
-      }
-
-      setRadarNote(`${data.groundingNote} · ${data.radarSummary}`);
-
       if (Array.isArray(data.matches)) {
         await updateTwin((prev) => {
           const nextCache = { ...prev.opportunityReadinessCache };
+          const mode =
+            data.sourceMode === "live_gemini" ? "live_gemini" : "deterministic_offline";
           for (const m of data.matches) {
             nextCache[m.opportunityId] = {
               personalisedRelevanceExplanation: m.personalisedRelevanceExplanation,
               readinessLevel: m.readinessLevel,
               missingSkills: m.missingSkills,
               recommendedPrepTasks: m.recommendedPrepTasks,
-              sourceMode: "live_gemini"
+              sourceMode: mode
             };
           }
-          return {
-            ...prev,
-            opportunityReadinessCache: nextCache
-          };
+          return { ...prev, opportunityReadinessCache: nextCache };
         });
       }
+
+      if (!res.ok) {
+        setRadarNote(
+          `${data.error || "Live Gemini unavailable."} Applied deterministic skill-overlap readiness instead.`
+        );
+        return;
+      }
+
+      setRadarNote(`${data.groundingNote} · ${data.radarSummary}`);
     } catch {
-      setRadarNote("Network error querying Opportunity Analyst.");
+      await handleRunDeterministicReadiness();
     } finally {
       setAnalysing(false);
     }
@@ -134,7 +167,9 @@ export default function OpportunitiesPage() {
 
   const handleProposePrepToRoadmap = async (opp: OpportunityItem) => {
     if (!twin.activeRoadmap) {
-      setRadarNote("Select a career and generate an active roadmap first before proposing opportunity prep tasks.");
+      setRadarNote(
+        "Select a pathway and generate an active roadmap first before proposing opportunity prep tasks."
+      );
       return;
     }
 
@@ -147,7 +182,7 @@ export default function OpportunitiesPage() {
 
     try {
       if (!aiStatus.verifiedLive) {
-        const proposal = buildOfflineDemoRevisionProposal(
+        const proposal = generateDeterministicRevisionProposal(
           twin.activeRoadmap,
           twin.activeRoadmap.weeklyHoursTarget,
           reason,
@@ -186,7 +221,7 @@ export default function OpportunitiesPage() {
       const data = await res.json();
       const proposal = res.ok
         ? data.proposal
-        : buildOfflineDemoRevisionProposal(
+        : generateDeterministicRevisionProposal(
             twin.activeRoadmap,
             twin.activeRoadmap.weeklyHoursTarget,
             reason,
@@ -219,7 +254,7 @@ export default function OpportunitiesPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Opportunity Radar</h1>
             <p className="text-sm text-muted mt-1">
-              Honest source provenance, deterministic eligibility checks, and approval-gated roadmap preparation—never invented deadlines or automated submissions.
+              Distinguishes recurring programs, official scholarship directories, live grounded web links, and labelled demo samples—never inventing deadlines.
             </p>
           </div>
 
@@ -228,43 +263,49 @@ export default function OpportunitiesPage() {
               type="button"
               onClick={() => handleRunLiveAnalysis(false)}
               disabled={analysing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-semibold"
             >
               {analysing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Sparkles className="w-3.5 h-3.5 text-accent" />
+                <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               )}
-              Evaluate Readiness (Gemini)
+              Evaluate Readiness
             </button>
-            <button
-              type="button"
-              onClick={() => handleRunLiveAnalysis(true)}
-              disabled={analysing}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-accent-foreground text-xs font-medium"
-            >
-              <Search className="w-3.5 h-3.5" />
-              Live Grounded Web Search
-            </button>
+            {aiStatus.verifiedLive && (
+              <button
+                type="button"
+                onClick={() => handleRunLiveAnalysis(true)}
+                disabled={analysing}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cta text-cta-foreground text-xs font-semibold"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                Live Grounded Search
+              </button>
+            )}
           </div>
         </div>
 
         {/* Provenance Legend */}
-        <div className="p-3.5 rounded-xl border border-border bg-surface flex flex-wrap items-center gap-4 text-xs">
-          <span className="font-semibold">Source Verification Legend:</span>
-          <span className="px-2 py-0.5 rounded bg-success-subtle text-success font-medium">
+        <div className="p-3.5 rounded-xl border border-border bg-surface flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-semibold">Provenance Legend:</span>
+          <span className="px-2 py-0.5 rounded bg-success-subtle text-success font-semibold">
             Verified Official Portal
           </span>
-          <span className="px-2 py-0.5 rounded bg-accent-subtle text-accent font-medium">
-            Live Grounded Link (Verify Cycle Details)
+          <span className="px-2 py-0.5 rounded bg-elevated text-accent font-semibold">
+            Official Directory (Check Scheme Windows)
           </span>
-          <span className="px-2 py-0.5 rounded bg-warning-subtle text-warning font-medium">
-            Curated Demonstration Sample
+          <span className="px-2 py-0.5 rounded bg-cta-subtle text-cta-text font-semibold">
+            Demo Fixture
           </span>
         </div>
 
         {radarNote && (
-          <div className="p-4 rounded-xl border border-border bg-elevated text-xs text-foreground">
+          <div
+            role="status"
+            aria-live="polite"
+            className="p-4 rounded-xl border border-border bg-elevated text-xs text-foreground"
+          >
             {radarNote}
           </div>
         )}
@@ -276,7 +317,7 @@ export default function OpportunitiesPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter by keyword, skill, or provider..."
-            aria-label="Filter opportunities"
+            aria-label="Filter opportunities by keyword"
             className="px-3 py-2 rounded-lg border border-border bg-surface text-xs"
           />
 
@@ -289,15 +330,16 @@ export default function OpportunitiesPage() {
             <option value="all">All Categories</option>
             {(
               [
+                "scholarship",
+                "educational_event",
+                "official_portal",
                 "hackathon",
                 "buildathon",
                 "internship",
-                "scholarship",
                 "fellowship",
                 "workshop",
                 "coding_competition",
-                "research",
-                "educational_event"
+                "research"
               ] as OpportunityCategory[]
             ).map((cat) => (
               <option key={cat} value={cat}>
@@ -335,21 +377,21 @@ export default function OpportunitiesPage() {
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       <span
-                        className={`px-2 py-0.5 rounded font-medium ${
+                        className={`px-2 py-0.5 rounded font-semibold ${
                           opp.verificationStatus === "verified_official_portal"
                             ? "bg-success-subtle text-success"
                             : opp.verificationStatus === "live_search_unverified_details"
-                            ? "bg-accent-subtle text-accent"
-                            : "bg-warning-subtle text-warning"
+                            ? "bg-elevated text-accent"
+                            : "bg-cta-subtle text-cta-text"
                         }`}
                       >
                         {opp.provenanceLabel}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-elevated uppercase font-mono text-[10px]">
-                        {opp.category.replace("_", " ")}
+                      <span className="px-2 py-0.5 rounded bg-elevated text-foreground font-medium">
+                        {KIND_LABELS[opp.recordKind]}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium ${
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold ${
                           elig.status === "eligible"
                             ? "bg-success-subtle text-success"
                             : elig.status === "ineligible"
@@ -358,11 +400,11 @@ export default function OpportunitiesPage() {
                         }`}
                       >
                         {elig.status === "eligible" ? (
-                          <CheckCircle2 className="w-3 h-3" />
+                          <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                         ) : elig.status === "ineligible" ? (
-                          <XCircle className="w-3 h-3" />
+                          <XCircle className="w-3 h-3" aria-hidden="true" />
                         ) : (
-                          <HelpCircle className="w-3 h-3" />
+                          <HelpCircle className="w-3 h-3" aria-hidden="true" />
                         )}
                         Eligibility: {elig.status}
                       </span>
@@ -371,50 +413,52 @@ export default function OpportunitiesPage() {
                     <h2 className="text-lg font-bold">{opp.title}</h2>
                     <div className="text-xs text-muted">
                       Provider: <strong className="text-foreground">{opp.provider}</strong> ·
-                      Known Deadline:{" "}
+                      Deadline:{" "}
                       <code className="px-1.5 py-0.5 rounded bg-elevated font-mono">
                         {opp.deadline}
                       </code>
                       {opp.sourceVerifiedAt && (
                         <span>
                           {" "}
-                          · Portal checked{" "}
+                          · Source checked{" "}
                           {new Date(opp.sourceVerifiedAt).toLocaleDateString()}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
+                      aria-pressed={isSaved}
                       onClick={() => toggleSaveOpportunity(opp.id)}
-                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-medium ${
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-semibold ${
                         isSaved
-                          ? "border-accent bg-accent-subtle text-accent"
+                          ? "border-accent bg-elevated text-accent"
                           : "border-border bg-background text-muted hover:text-foreground"
                       }`}
                     >
-                      <Bookmark className="w-3.5 h-3.5" />
-                      {isSaved ? "Saved" : "Bookmark"}
+                      <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                      {isSaved ? "Bookmarked" : "Bookmark"}
                     </button>
                     <a
                       href={opp.sourceUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-elevated hover:bg-border text-xs font-medium"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-accent text-accent-foreground text-xs font-semibold hover:opacity-95"
                     >
-                      Official Source <ExternalLink className="w-3.5 h-3.5" />
+                      Official Destination <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                     </a>
                   </div>
                 </div>
 
-                {/* Eligibility & Preparation Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   <div className="p-3.5 rounded-lg bg-background border border-border space-y-1.5">
-                    <div className="font-semibold">Known Eligibility & Filter Rationale</div>
+                    <div className="font-semibold">Eligibility Reasoning</div>
                     <p className="text-muted">{opp.knownEligibility.summary}</p>
-                    <p className="text-[11px] text-accent">{elig.reasons.join(" ")}</p>
+                    <p className="text-[11px] font-medium text-accent">
+                      {elig.reasons.join(" ")}
+                    </p>
                   </div>
 
                   <div className="p-3.5 rounded-lg bg-background border border-border space-y-1.5">
@@ -427,21 +471,24 @@ export default function OpportunitiesPage() {
                   </div>
                 </div>
 
-                {/* AI Personalised Readiness Cache if Generated */}
                 {readiness && (
-                  <div className="p-3.5 rounded-lg bg-accent-subtle/40 border border-accent/30 text-xs space-y-1">
+                  <div className="p-3.5 rounded-lg bg-elevated/80 border border-secondary/30 text-xs space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-accent">
-                        Personalised Readiness ({readiness.readinessLevel.replace(/_/g, " ")})
+                        Readiness: {readiness.readinessLevel.replace(/_/g, " ")}
                       </span>
-                      <span className="text-[10px] text-muted">Live Gemini Analysis</span>
+                      <span className="text-[10px] text-muted">
+                        {readiness.sourceMode === "live_gemini"
+                          ? "Live Gemini"
+                          : "Deterministic Check"}
+                      </span>
                     </div>
                     <p className="text-foreground">
                       {readiness.personalisedRelevanceExplanation}
                     </p>
                     {readiness.missingSkills.length > 0 && (
                       <p className="text-muted">
-                        <strong>Skills to build first:</strong>{" "}
+                        <strong>Missing skills:</strong>{" "}
                         {readiness.missingSkills.join(", ")}
                       </p>
                     )}
@@ -453,7 +500,7 @@ export default function OpportunitiesPage() {
                     {opp.relevantSkills.map((sk) => (
                       <span
                         key={sk}
-                        className="px-2 py-0.5 rounded bg-elevated text-muted text-[11px]"
+                        className="px-2 py-0.5 rounded bg-elevated text-foreground text-[11px] font-medium"
                       >
                         {sk}
                       </span>
@@ -464,9 +511,9 @@ export default function OpportunitiesPage() {
                     type="button"
                     onClick={() => handleProposePrepToRoadmap(opp)}
                     disabled={proposingOppId === opp.id}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-elevated hover:bg-border font-medium"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cta text-cta-foreground font-semibold"
                   >
-                    <GitPullRequest className="w-3.5 h-3.5 text-accent" />
+                    <GitPullRequest className="w-3.5 h-3.5" aria-hidden="true" />
                     {proposingOppId === opp.id
                       ? "Drafting Proposal..."
                       : "Propose Prep Tasks to Roadmap"}
@@ -478,16 +525,16 @@ export default function OpportunitiesPage() {
 
           {filtered.length === 0 && (
             <div className="p-8 rounded-xl border border-border bg-surface text-center text-sm text-muted">
-              <Radar className="w-6 h-6 mx-auto mb-2 text-muted" />
+              <Radar className="w-6 h-6 mx-auto mb-2 text-muted" aria-hidden="true" />
               No opportunities match the current filter combination.
             </div>
           )}
         </div>
 
-        <div className="p-3.5 rounded-xl border border-border bg-surface/60 flex items-start gap-2 text-[11px] text-muted">
-          <ShieldAlert className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+        <div className="p-3.5 rounded-xl border border-border bg-elevated/60 flex items-start gap-2 text-[11px] text-muted">
+          <ShieldAlert className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            External Safety Policy: Retrieved external links are treated as untrusted content. Career Ops never auto-submits external applications on your behalf.
+            External Trust Policy: External pages are untrusted sources. Career Ops never auto-submits applications or guarantees selection.
           </span>
         </div>
       </div>

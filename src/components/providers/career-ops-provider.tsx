@@ -11,7 +11,7 @@ import {
   setActiveProfileId
 } from "@/lib/db/twin-store";
 import { createEmptyDigitalTwin } from "@/lib/domain/career-engine";
-import { createDemoStudentTwin, DEMO_STUDENT_PROFILE_ID } from "@/lib/domain/demo-profiles";
+import { createDemoStudentTwin } from "@/lib/domain/demo-profiles";
 
 export type AIStatusInfo = {
   checked: boolean;
@@ -41,7 +41,7 @@ type CareerOpsContextValue = {
   profiles: ProfileSummary[];
   updateTwin: (updater: (prev: CareerDigitalTwin) => CareerDigitalTwin) => Promise<CareerDigitalTwin>;
   replaceTwin: (nextTwin: CareerDigitalTwin) => Promise<CareerDigitalTwin>;
-  loadDemoProfile: () => Promise<CareerDigitalTwin>;
+  loadDemoProfile: (preset?: "class10" | "engineering" | "commerce") => Promise<CareerDigitalTwin>;
   switchProfile: (profileId: string) => Promise<void>;
   createNewGuestProfile: (displayName: string) => Promise<CareerDigitalTwin>;
   deleteCurrentProfile: () => Promise<void>;
@@ -53,7 +53,8 @@ const CareerOpsContext = createContext<CareerOpsContextValue | null>(null);
 export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
   const [twin, setTwin] = useState<CareerDigitalTwin | null>(null);
   const [isHydrating, setIsHydrating] = useState(true);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  // Warm Off-White Light mode (#F8F9FA) is the primary default per 60-30-10 design system
+  const [theme, setTheme] = useState<"dark" | "light">("light");
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [aiStatus, setAiStatus] = useState<AIStatusInfo>({
     checked: false,
@@ -108,7 +109,7 @@ export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
       typeof window !== "undefined"
         ? (window.localStorage.getItem("career-ops-theme") as "dark" | "light" | null)
         : null;
-    const initialTheme = storedTheme === "light" ? "light" : "dark";
+    const initialTheme = storedTheme === "dark" ? "dark" : "light";
     setTheme(initialTheme);
     applyThemeClass(initialTheme);
 
@@ -162,14 +163,17 @@ export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
     [refreshProfiles]
   );
 
-  const loadDemoProfile = useCallback(async () => {
-    const demoTwin = createDemoStudentTwin();
-    await setActiveProfileId(DEMO_STUDENT_PROFILE_ID);
-    const saved = await saveDigitalTwin(demoTwin);
-    setTwin(saved);
-    await refreshProfiles();
-    return saved;
-  }, [refreshProfiles]);
+  const loadDemoProfile = useCallback(
+    async (preset: "class10" | "engineering" | "commerce" = "class10") => {
+      const demoTwin = createDemoStudentTwin(preset);
+      await setActiveProfileId(demoTwin.profileId);
+      const saved = await saveDigitalTwin(demoTwin);
+      setTwin(saved);
+      await refreshProfiles();
+      return saved;
+    },
+    [refreshProfiles]
+  );
 
   const switchProfile = useCallback(
     async (profileId: string) => {
@@ -183,7 +187,7 @@ export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
 
   const createNewGuestProfile = useCallback(
     async (displayName: string) => {
-      const cleanName = displayName.trim() || "Guest Student";
+      const cleanName = displayName.trim() || "Guest Explorer";
       const id = `guest-${Date.now()}`;
       const fresh = createEmptyDigitalTwin(id, cleanName);
       await setActiveProfileId(id);

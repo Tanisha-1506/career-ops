@@ -10,6 +10,7 @@ import {
   Check,
   Columns,
   Compass,
+  ExternalLink,
   EyeOff,
   Info,
   Loader2,
@@ -21,10 +22,11 @@ import { useCareerOps } from "@/components/providers/career-ops-provider";
 import { CareerRecommendation } from "@/types/career-ops";
 import { STAGE_LABELS } from "@/lib/domain/career-engine";
 import {
-  buildOfflineDemoRecommendations,
-  buildOfflineDemoRoadmap,
-  buildOfflineDemoWeeklyPlan
-} from "@/lib/domain/demo-profiles";
+  generateDeterministicRecommendations,
+  generateDeterministicRoadmap
+} from "@/lib/domain/intelligence";
+import { buildDeterministicWeeklyPlan } from "@/lib/domain/weekly-scheduler";
+import { VERIFIED_KNOWLEDGE_RECORDS } from "@/lib/knowledge/career-kb";
 
 const BAND_STYLES: Record<
   CareerRecommendation["suitabilityIndicator"]["band"],
@@ -36,11 +38,11 @@ const BAND_STYLES: Record<
   },
   promising_fit: {
     label: "Promising Pathway Fit",
-    className: "bg-accent-subtle text-accent"
+    className: "bg-elevated text-accent"
   },
   worth_exploring: {
     label: "Worth Exploring",
-    className: "bg-elevated text-foreground"
+    className: "bg-cta-subtle text-cta-text"
   }
 };
 
@@ -58,29 +60,29 @@ export default function DiscoverPage() {
     return (
       <AppShell>
         <div className="py-16 flex items-center justify-center text-muted text-sm gap-2">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading Career Discovery...
+          <Loader2 className="w-4 h-4 animate-spin" /> Loading Stream & Career Discovery...
         </div>
       </AppShell>
     );
   }
 
-  const handleGenerateRecommendations = async (useOfflineFallback = false) => {
+  const handleGenerateRecommendations = async (useDeterministicOffline = false) => {
     setErrorBanner(null);
     setGeneratingRecs(true);
     const now = new Date().toISOString();
     try {
-      if (useOfflineFallback) {
-        const offline = buildOfflineDemoRecommendations(twin.assessment);
+      if (useDeterministicOffline || !aiStatus.verifiedLive) {
+        const det = generateDeterministicRecommendations(twin.assessment);
         await updateTwin((prev) => ({
           ...prev,
-          recommendations: offline.recommendations,
-          analystSummary: offline.analystSummary,
+          recommendations: det.recommendations,
+          analystSummary: det.analystSummary,
           progressEvents: [
             {
               id: `evt-${Date.now()}`,
               timestamp: now,
               type: "assessment_completed",
-              summary: `Generated ${offline.recommendations.length} career pathways (Labelled Offline Demo Engine).`
+              summary: `Evaluated ${det.recommendations.length} pathways via Deterministic Knowledge Engine.`
             },
             ...prev.progressEvents
           ]
@@ -100,7 +102,7 @@ export default function DiscoverPage() {
       if (!res.ok) {
         setErrorBanner(
           data.error ||
-            "Live Gemini career discovery unavailable. Configure GEMINI_API_KEY or generate using the labelled Offline Demo Engine."
+            "Live Gemini unavailable. Click below to evaluate via the Deterministic Knowledge Engine."
         );
         return;
       }
@@ -114,7 +116,7 @@ export default function DiscoverPage() {
             id: `evt-${Date.now()}`,
             timestamp: now,
             type: "assessment_completed",
-            summary: `Generated ${data.recommendations.length} live Gemini career recommendations (${data.modelUsed}).`
+            summary: `Generated ${data.recommendations.length} live Gemini recommendations (${data.modelUsed}).`
           },
           ...prev.progressEvents
         ]
@@ -128,15 +130,15 @@ export default function DiscoverPage() {
 
   const handleSelectAndBuildRoadmap = async (
     rec: CareerRecommendation,
-    useOfflineFallback = false
+    useDeterministicOffline = false
   ) => {
     setErrorBanner(null);
     setSelectingId(rec.id);
     const now = new Date().toISOString();
 
     try {
-      if (useOfflineFallback || !aiStatus.verifiedLive) {
-        const demoRoadmap = buildOfflineDemoRoadmap(
+      if (useDeterministicOffline || !aiStatus.verifiedLive) {
+        const detRoadmap = generateDeterministicRoadmap(
           rec.careerName,
           twin.assessment,
           rec.domain
@@ -155,21 +157,24 @@ export default function DiscoverPage() {
                 ? { ...r, status: "shortlisted" as const }
                 : r
             ),
-            activeRoadmap: demoRoadmap,
+            activeRoadmap: detRoadmap,
             roadmapVersions: previousVersions,
             progressEvents: [
               {
                 id: `evt-${Date.now()}`,
                 timestamp: now,
                 type: "career_selected" as const,
-                summary: `Selected "${rec.careerName}" and generated ${demoRoadmap.versionLabel} roadmap (Offline Demo Engine).`
+                summary: `Selected "${rec.careerName}" and built ${detRoadmap.versionLabel} roadmap (Deterministic Engine).`
               },
               ...prev.progressEvents
             ]
           };
           return {
             ...nextState,
-            weeklyPlan: buildOfflineDemoWeeklyPlan(nextState)
+            weeklyPlan:
+              prev.weeklyPlan?.sourceMode === "live_gemini"
+                ? prev.weeklyPlan
+                : buildDeterministicWeeklyPlan(nextState)
           };
         });
         router.push("/roadmap");
@@ -193,7 +198,7 @@ export default function DiscoverPage() {
       const data = await res.json();
       if (!res.ok) {
         setErrorBanner(
-          `${data.error || "Live roadmap generation failed."} You can retry or generate an Offline Demo Roadmap.`
+          `${data.error || "Live roadmap generation failed."} You can retry or build via the Deterministic Engine.`
         );
         return;
       }
@@ -226,7 +231,7 @@ export default function DiscoverPage() {
         };
         return {
           ...nextState,
-          weeklyPlan: buildOfflineDemoWeeklyPlan(nextState)
+          weeklyPlan: buildDeterministicWeeklyPlan(nextState)
         };
       });
       router.push("/roadmap");
@@ -269,98 +274,104 @@ export default function DiscoverPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Career Discovery</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Stream & Career Discovery
+            </h1>
             <p className="text-sm text-muted mt-1">
-              Grounded pathways for <strong>{twin.displayName}</strong> (
+              Explainable options for <strong>{twin.displayName}</strong> (
               {STAGE_LABELS[twin.assessment.educationStage]} ·{" "}
-              {twin.assessment.weeklyHoursAvailable}h/week). Compare options freely—you are never locked into a single choice.
+              {twin.assessment.weeklyHoursAvailable}h/week). Compare freely or stay undecided while exploring.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {!aiStatus.verifiedLive && (
+            {aiStatus.verifiedLive && (
               <button
                 type="button"
                 onClick={() => handleGenerateRecommendations(true)}
                 disabled={generatingRecs}
-                className="px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-medium"
+                className="px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-elevated text-xs font-semibold"
               >
-                {generatingRecs ? "Generating..." : "Generate (Labelled Offline Demo)"}
+                Evaluate Offline Engine
               </button>
             )}
             <button
               type="button"
-              onClick={() => handleGenerateRecommendations(false)}
+              onClick={() => handleGenerateRecommendations(!aiStatus.verifiedLive)}
               disabled={generatingRecs}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-accent-foreground text-xs font-medium disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cta text-cta-foreground text-xs font-semibold disabled:opacity-60"
             >
               {generatingRecs ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              {twin.recommendations.length > 0
-                ? "Refresh Live Gemini Pathways"
-                : "Generate Live Gemini Pathways"}
+              {aiStatus.verifiedLive
+                ? "Generate Pathways (Live Gemini)"
+                : "Evaluate Pathways (Knowledge Engine)"}
             </button>
           </div>
         </div>
 
         {(twin.assessment.educationStage === "class_10" ||
           twin.assessment.educationStage === "intermediate") && (
-          <div className="p-4 rounded-xl border border-accent/40 bg-accent-subtle text-xs flex items-start gap-2.5">
-            <Info className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+          <div className="p-4 rounded-xl border border-secondary/40 bg-elevated text-xs flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              <strong>Early-Stage Exploration Guidance:</strong> At your educational stage, treat these pathways as structured experiments to discover what subjects and activities energise you—not irreversible career commitments.
+              <strong className="text-accent">Class 10 / Secondary Exploration Guidance:</strong>{" "}
+              Treat each pathway below as a low-pressure stream experiment to test your curiosity—never a permanent life lock-in. Share comparisons with teachers and family.
             </span>
           </div>
         )}
 
         {errorBanner && (
-          <div className="p-4 rounded-xl border border-warning/50 bg-warning-subtle space-y-2.5 text-xs">
+          <div
+            role="alert"
+            className="p-4 rounded-xl border border-warning/50 bg-warning-subtle space-y-2.5 text-xs"
+          >
             <div className="flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-warning shrink-0 mt-0.5" aria-hidden="true" />
               <span>{errorBanner}</span>
             </div>
             <button
               type="button"
               onClick={() => handleGenerateRecommendations(true)}
-              className="px-3.5 py-1.5 rounded-lg bg-surface border border-border font-medium"
+              className="px-3.5 py-1.5 rounded-lg bg-accent text-accent-foreground font-semibold"
             >
-              Use Explicitly Labelled Offline Demo Recommendations
+              Run Deterministic Knowledge Engine
             </button>
           </div>
         )}
 
         {twin.analystSummary && (
           <div className="p-4 rounded-xl border border-border bg-surface text-xs leading-relaxed">
-            <span className="font-semibold text-accent mr-1.5">Career Analyst Synthesis:</span>
+            <span className="font-semibold text-accent mr-1.5">Evidence Synthesis:</span>
             <span className="text-muted">{twin.analystSummary}</span>
           </div>
         )}
 
-        {/* Side-by-Side Pathway Comparison Drawer */}
+        {/* Side-by-Side Comparison */}
         {comparedRecs.length >= 2 && (
-          <div className="p-5 rounded-xl border border-accent/50 bg-surface space-y-4 overflow-x-auto">
+          <div className="p-5 rounded-xl border border-secondary/50 bg-surface space-y-4 overflow-x-auto">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold flex items-center gap-2">
-                <Columns className="w-4 h-4 text-accent" />
-                Side-by-Side Pathway Comparison ({comparedRecs.length})
+              <h2 className="text-sm font-bold flex items-center gap-2">
+                <Columns className="w-4 h-4 text-accent" aria-hidden="true" />
+                Side-by-Side Comparison ({comparedRecs.length})
               </h2>
               <button
                 type="button"
                 onClick={() => setCompareIds([])}
-                className="text-xs text-muted hover:text-foreground"
+                className="text-xs font-semibold text-accent hover:underline"
               >
                 Clear Comparison
               </button>
             </div>
-            <table className="w-full text-xs border-collapse min-w-[600px]">
+            <table className="w-full text-xs border-collapse min-w-[560px]">
               <thead>
                 <tr className="border-b border-border text-left">
-                  <th className="py-2 pr-4 text-muted font-medium w-36">Dimension</th>
+                  <th className="py-2 pr-4 text-muted font-semibold w-36">Dimension</th>
                   {comparedRecs.map((c) => (
-                    <th key={c.id} className="py-2 px-3 font-semibold">
+                    <th key={c.id} className="py-2 px-3 font-bold">
                       {c.careerName}
                     </th>
                   ))}
@@ -376,7 +387,15 @@ export default function DiscoverPage() {
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-2.5 pr-4 text-muted font-medium">Key Skill Gaps</td>
+                  <td className="py-2.5 pr-4 text-muted font-medium">Prerequisites</td>
+                  {comparedRecs.map((c) => (
+                    <td key={c.id} className="py-2.5 px-3 text-muted">
+                      {c.prerequisites.slice(0, 2).join(" · ")}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2.5 pr-4 text-muted font-medium">Skill Gaps</td>
                   {comparedRecs.map((c) => (
                     <td key={c.id} className="py-2.5 px-3 text-muted">
                       {c.potentialSkillGaps.slice(0, 3).join(" · ")}
@@ -392,7 +411,7 @@ export default function DiscoverPage() {
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-2.5 pr-4 text-muted font-medium">First Exploration</td>
+                  <td className="py-2.5 pr-4 text-muted font-medium">First Activity</td>
                   {comparedRecs.map((c) => (
                     <td key={c.id} className="py-2.5 px-3">
                       {c.suggestedExplorationActivity}
@@ -404,46 +423,41 @@ export default function DiscoverPage() {
           </div>
         )}
 
-        {/* Empty State */}
         {twin.recommendations.length === 0 ? (
           <div className="p-8 rounded-2xl border border-border bg-surface text-center max-w-2xl mx-auto space-y-4">
-            <Compass className="w-8 h-8 text-accent mx-auto" />
-            <h2 className="text-lg font-semibold">Ready to Analyse Your Career Pathways</h2>
+            <Compass className="w-8 h-8 text-accent mx-auto" aria-hidden="true" />
+            <h2 className="text-lg font-bold">Ready to Match Streams & Career Pathways</h2>
             <p className="text-xs text-muted max-w-lg mx-auto leading-relaxed">
-              Generate 3–5 tailored career pathways grounded in your {STAGE_LABELS[twin.assessment.educationStage]} profile, skills, constraints, and {twin.assessment.weeklyHoursAvailable}h/week schedule.
+              Evaluate 3–5 explainable pathways matched to your {STAGE_LABELS[twin.assessment.educationStage]} profile, curiosity, budget, and {twin.assessment.weeklyHoursAvailable}h/week schedule.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               <button
                 type="button"
-                onClick={() => handleGenerateRecommendations(false)}
+                onClick={() => handleGenerateRecommendations(!aiStatus.verifiedLive)}
                 disabled={generatingRecs}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-accent text-accent-foreground text-xs font-medium"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-cta text-cta-foreground text-xs font-semibold"
               >
-                <Sparkles className="w-4 h-4" />
-                {generatingRecs ? "Generating..." : "Generate Live Gemini Pathways"}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleGenerateRecommendations(true)}
-                disabled={generatingRecs}
-                className="px-4 py-2.5 rounded-lg border border-border bg-elevated hover:bg-border text-xs font-medium"
-              >
-                Use Labelled Offline Demo Engine
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                {generatingRecs
+                  ? "Evaluating..."
+                  : aiStatus.verifiedLive
+                  ? "Generate Pathways (Live Gemini)"
+                  : "Evaluate Pathways (Verified Knowledge Engine)"}
               </button>
               {!twin.assessmentCompleted && (
                 <button
                   type="button"
-                  onClick={() => loadDemoProfile()}
-                  className="px-4 py-2.5 rounded-lg border border-border bg-background text-xs font-medium"
+                  onClick={() => loadDemoProfile("class10")}
+                  className="px-4 py-2.5 rounded-lg border border-border bg-elevated text-accent text-xs font-semibold"
                 >
-                  Load 2nd-Yr Eng Demo Student
+                  Load Class 10 Explorer Demo
                 </button>
               )}
             </div>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="flex items-center justify-between text-xs text-muted">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
               <span>
                 Showing {visibleRecs.length} of {twin.recommendations.length} pathways (check 2–3 cards to compare side-by-side)
               </span>
@@ -451,9 +465,9 @@ export default function DiscoverPage() {
                 <button
                   type="button"
                   onClick={() => setShowRejected((v) => !v)}
-                  className="text-accent hover:underline"
+                  className="text-accent font-semibold hover:underline"
                 >
-                  {showRejected ? "Hide dismissed pathways" : "Show dismissed pathways"}
+                  {showRejected ? "Hide dismissed options" : "Show dismissed options"}
                 </button>
               )}
             </div>
@@ -463,37 +477,42 @@ export default function DiscoverPage() {
                 const band = BAND_STYLES[rec.suitabilityIndicator.band];
                 const isSelected = twin.selectedCareerId === rec.id;
                 const isCompared = compareIds.includes(rec.id);
+                const linkedSources = VERIFIED_KNOWLEDGE_RECORDS.filter((k) =>
+                  (rec.supportingSourceIds ?? []).includes(k.id)
+                );
 
                 return (
                   <article
                     key={rec.id}
-                    className={`p-6 rounded-xl border bg-surface space-y-4 transition-colors ${
-                      isSelected ? "border-accent ring-1 ring-accent" : "border-border"
+                    className={`p-5 sm:p-6 rounded-xl border bg-surface space-y-4 transition-colors ${
+                      isSelected ? "border-accent ring-2 ring-accent/30" : "border-border"
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium ${band.className}`}>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${band.className}`}
+                          >
                             {band.label}
                           </span>
-                          <span className="px-2 py-0.5 rounded bg-elevated text-[11px] text-muted capitalize">
+                          <span className="px-2 py-0.5 rounded bg-elevated text-[11px] text-foreground capitalize font-medium">
                             {rec.domain.replace("_", " ")}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-medium ${
+                            className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                               rec.sourceMode === "live_gemini"
                                 ? "bg-success-subtle text-success"
-                                : "bg-warning-subtle text-warning"
+                                : "bg-elevated text-accent"
                             }`}
                           >
                             {rec.sourceMode === "live_gemini"
-                              ? "Live Gemini Output"
-                              : "Labelled Offline Demo Fixture"}
+                              ? "Live Gemini"
+                              : "Deterministic Knowledge Engine"}
                           </span>
                           {rec.isExploratoryFraming && (
-                            <span className="px-2 py-0.5 rounded bg-accent-subtle text-accent text-[10px] font-medium">
-                              Exploratory Choice
+                            <span className="px-2 py-0.5 rounded bg-cta-subtle text-cta-text text-[10px] font-semibold">
+                              Exploratory Option
                             </span>
                           )}
                         </div>
@@ -504,57 +523,58 @@ export default function DiscoverPage() {
                       </div>
 
                       <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-background text-xs cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-background text-xs font-medium cursor-pointer">
                           <input
                             type="checkbox"
                             checked={isCompared}
                             onChange={() => toggleCompare(rec.id)}
-                            className="accent-[#8B5CF6]"
+                            className="accent-[#2B4C7E]"
                           />
                           Compare
                         </label>
                         <button
                           type="button"
+                          aria-pressed={rec.status === "shortlisted"}
                           onClick={() =>
                             setRecStatus(
                               rec.id,
                               rec.status === "shortlisted" ? "suggested" : "shortlisted"
                             )
                           }
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium ${
                             rec.status === "shortlisted"
-                              ? "border-accent bg-accent-subtle text-accent"
+                              ? "border-accent bg-elevated text-accent"
                               : "border-border bg-background text-muted hover:text-foreground"
                           }`}
                         >
-                          <Bookmark className="w-3.5 h-3.5" />
+                          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
                           {rec.status === "shortlisted" ? "Shortlisted" : "Shortlist"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setRecStatus(rec.id, "rejected")}
                           aria-label={`Dismiss ${rec.careerName}`}
-                          className="p-1.5 rounded-lg border border-border bg-background text-muted hover:text-danger"
-                          title="Not interested — dismiss"
+                          className="p-2 rounded-lg border border-border bg-background text-muted hover:text-danger"
+                          title="Dismiss pathway"
                         >
-                          <EyeOff className="w-3.5 h-3.5" />
+                          <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
 
-                    {/* Heuristic Disclaimer & Contributing Factors */}
-                    <div className="p-3.5 rounded-lg bg-elevated/50 text-xs space-y-1.5">
-                      <div className="text-muted italic">{rec.suitabilityIndicator.disclaimer}</div>
+                    <div className="p-3.5 rounded-lg bg-elevated/70 text-xs space-y-1.5">
+                      <div className="text-muted italic">
+                        {rec.suitabilityIndicator.disclaimer}
+                      </div>
                       <div>
-                        <span className="font-semibold">Contributing Factors: </span>
+                        <span className="font-semibold">Evidence & Contributing Factors: </span>
                         <span className="text-muted">
                           {rec.suitabilityIndicator.contributingFactors.join(" · ")}
                         </span>
                       </div>
                     </div>
 
-                    {/* Structured Breakdown Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                       <div>
                         <h3 className="font-semibold mb-1 text-foreground">Why It Fits You</h3>
                         <ul className="space-y-1 text-muted list-disc list-inside">
@@ -565,17 +585,22 @@ export default function DiscoverPage() {
                       </div>
 
                       <div>
-                        <h3 className="font-semibold mb-1 text-foreground">Prerequisites & Skill Gaps</h3>
+                        <h3 className="font-semibold mb-1 text-foreground">
+                          Prerequisites & Skill Gaps
+                        </h3>
                         <p className="text-muted">
                           <strong>Prereqs:</strong> {rec.prerequisites.join(", ")}
                         </p>
                         <p className="text-muted mt-1">
-                          <strong>Gaps to close:</strong> {rec.potentialSkillGaps.join(", ")}
+                          <strong>To explore/build:</strong>{" "}
+                          {rec.potentialSkillGaps.join(", ")}
                         </p>
                       </div>
 
                       <div>
-                        <h3 className="font-semibold mb-1 text-foreground">Challenges & Trade-Offs</h3>
+                        <h3 className="font-semibold mb-1 text-foreground">
+                          Drawbacks & Trade-Offs
+                        </h3>
                         <ul className="space-y-1 text-muted list-disc list-inside">
                           {rec.challengesAndTradeOffs.map((c, idx) => (
                             <li key={idx}>{c}</li>
@@ -585,46 +610,71 @@ export default function DiscoverPage() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-border text-xs">
-                      <div>
-                        <span className="font-semibold">Key Uncertainty to Test: </span>
-                        <span className="text-muted">{rec.importantUncertainty}</span>
-                        <div className="mt-1">
-                          <span className="font-semibold">Alternative Adjacent Tracks: </span>
-                          <span className="text-muted">{rec.alternativePathways.join(", ")}</span>
+                      <div className="space-y-1">
+                        <div>
+                          <span className="font-semibold">Missing Info / Uncertainty: </span>
+                          <span className="text-muted">{rec.importantUncertainty}</span>
                         </div>
+                        <div>
+                          <span className="font-semibold">Adjacent Options: </span>
+                          <span className="text-muted">
+                            {rec.alternativePathways.join(", ")}
+                          </span>
+                        </div>
+                        {linkedSources.length > 0 && (
+                          <div className="pt-0.5">
+                            <span className="font-semibold">Verified Source: </span>
+                            {linkedSources.map((src) => (
+                              <a
+                                key={src.id}
+                                href={src.sourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-accent font-medium hover:underline inline-flex items-center gap-1 mr-2"
+                              >
+                                {src.sourceUrl.replace(/^https?:\/\//, "").split("/")[0]}
+                                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <div className="p-3 rounded-lg bg-background border border-border">
+
+                      <div className="p-3 rounded-lg bg-elevated/50 border border-border">
                         <span className="font-semibold text-accent block mb-0.5">
-                          Suggested Low-Risk Exploration Activity:
+                          Suggested First Exploration Step:
                         </span>
-                        <span className="text-muted">{rec.suggestedExplorationActivity}</span>
+                        <span className="text-foreground">
+                          {rec.suggestedExplorationActivity}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Footer Action */}
                     <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                       <Link
                         href="/onboarding"
-                        className="text-xs text-muted hover:text-foreground"
+                        className="text-xs font-medium text-muted hover:text-foreground"
                       >
-                        Need to refine assessment inputs?
+                        Refine assessment inputs
                       </Link>
                       <div className="flex flex-wrap gap-2">
-                        {!aiStatus.verifiedLive && (
+                        {aiStatus.verifiedLive && (
                           <button
                             type="button"
                             onClick={() => handleSelectAndBuildRoadmap(rec, true)}
                             disabled={selectingId !== null}
-                            className="px-3.5 py-2 rounded-lg border border-border bg-elevated hover:bg-border text-xs font-medium"
+                            className="px-3.5 py-2 rounded-lg border border-border bg-elevated hover:bg-border text-xs font-semibold"
                           >
-                            Select & Generate Offline Demo Roadmap
+                            Build Deterministic Roadmap
                           </button>
                         )}
                         <button
                           type="button"
-                          onClick={() => handleSelectAndBuildRoadmap(rec, false)}
+                          onClick={() =>
+                            handleSelectAndBuildRoadmap(rec, !aiStatus.verifiedLive)
+                          }
                           disabled={selectingId !== null}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent text-accent-foreground text-xs font-medium hover:opacity-95 disabled:opacity-60"
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-cta text-cta-foreground text-xs font-semibold hover:opacity-95 disabled:opacity-60"
                         >
                           {selectingId === rec.id ? (
                             <>
@@ -632,11 +682,11 @@ export default function DiscoverPage() {
                             </>
                           ) : isSelected && twin.activeRoadmap ? (
                             <>
-                              <Check className="w-3.5 h-3.5" /> Selected — Regenerate Roadmap
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" /> Selected — Rebuild Roadmap
                             </>
                           ) : (
                             <>
-                              Select Career & Build Roadmap <ArrowRight className="w-3.5 h-3.5" />
+                              Select & Build Roadmap <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                             </>
                           )}
                         </button>

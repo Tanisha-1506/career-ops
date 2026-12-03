@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { AssessmentDataSchema } from "@/lib/validation/schemas";
 import { CURATED_OPPORTUNITIES } from "@/lib/domain/opportunities-catalog";
+import { evaluateDeterministicOpportunityReadiness } from "@/lib/domain/intelligence";
 import { orchestrateOpportunityReadiness } from "@/lib/ai/orchestrator";
 import {
   GeminiClientError,
@@ -17,6 +18,7 @@ import { OpportunityItem } from "@/types/career-ops";
 
 const OpportunityRequestSchema = z.object({
   assessment: AssessmentDataSchema,
+  demonstratedSkills: z.array(z.string().max(100)).max(40).default([]),
   careerGoal: z.string().max(160).nullable(),
   includeLiveSearch: z.boolean().default(false),
   searchQuery: z.string().max(140).optional()
@@ -55,7 +57,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { assessment, careerGoal, includeLiveSearch, searchQuery } = validated.data;
+  const { assessment, demonstratedSkills, careerGoal, includeLiveSearch, searchQuery } =
+    validated.data;
 
   let liveGroundedItems: OpportunityItem[] = [];
   let groundingNote = "Showing curated official portals and labelled sample entries.";
@@ -64,8 +67,7 @@ export async function POST(req: NextRequest) {
     const fallbackTopic =
       (careerGoal ?? assessment.interests.slice(0, 2).join(" ")) || "student";
     const query = sanitizeUntrustedText(
-      searchQuery?.trim() ||
-        `${fallbackTopic} ${assessment.location || "India"}`,
+      searchQuery?.trim() || `${fallbackTopic} ${assessment.location || "India"}`,
       140
     );
     const grounded = await searchGroundedOpportunities(query);
@@ -83,6 +85,9 @@ export async function POST(req: NextRequest) {
           domains: ["technology"],
           sourceUrl: item.url,
           deadline: "unknown",
+          recordKind: "recurring_opportunity" as const,
+          region: "Global",
+          expiresAt: null,
           knownEligibility: {
             summary:
               "Retrieved via live web grounding — verify exact eligibility and cycle dates on the linked page.",
@@ -100,11 +105,13 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const targetPool = [...liveGroundedItems, ...CURATED_OPPORTUNITIES].slice(0, 12);
+
   try {
     const readiness = await orchestrateOpportunityReadiness({
       assessment,
       careerGoal,
-      opportunities: [...liveGroundedItems, ...CURATED_OPPORTUNITIES].slice(0, 10)
+      opportunities: targetPool
     });
 
     return NextResponse.json({
@@ -116,13 +123,27 @@ export async function POST(req: NextRequest) {
       matches: readiness.data.matches
     });
   } catch (err) {
+    const detMap = evaluateDeterministicOpportunityReadiness(
+      assessment,
+      demonstratedSkills,
+      targetPool
+    );
+    const deterministicMatches = Object.entries(detMap).map(([opportunityId, m]) => ({
+      opportunityId,
+      ...m
+    }));
+
     if (err instanceof GeminiClientError) {
       return NextResponse.json(
         {
           error: err.message,
           code: err.code,
+          sourceMode: "deterministic_offline",
           groundingNote,
-          liveGroundedItems
+          liveGroundedItems,
+          radarSummary:
+            "Computed deterministic skill-overlap readiness offline while live Gemini API is unavailable.",
+          matches: deterministicMatches
         },
         { status: err.statusCode }
       );

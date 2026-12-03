@@ -2,40 +2,72 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * CareerOps 2.0 Design System — 60-30-10 Palette & WCAG 2.2 AA Contrast
+ * - 60% Background: Warm Off-White (#F8F9FA) & crisp white cards (#FFFFFF)
+ * - 30% Secondary UI: Muted Sage (#E6F0F2) & Soft Indigo (#4A6FA5)
+ * - Primary Brand: Slate Blue (#2B4C7E) — 8.47:1 contrast on #F8F9FA
+ * - 10% Accent / CTA: Warm Amber (#E07A5F) paired with #111827 ink (5.9:1 contrast)
+ */
 :root {
-  --bg-primary: #FAFAFA;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", monospace;
+
+  --bg-primary: #F8F9FA;
   --bg-surface: #FFFFFF;
-  --bg-elevated: #F4F4F5;
-  --text-primary: #09090B;
-  --text-muted: #52525B;
-  --border-subtle: #E4E4E7;
-  --accent-primary: #7C3AED;
+  --bg-elevated: #E6F0F2;
+  --text-primary: #14213D;
+  --text-muted: #475569;
+  --border-subtle: #D5E2E6;
+
+  --accent-primary: #2B4C7E;
   --accent-foreground: #FFFFFF;
-  --accent-subtle: rgba(124, 58, 237, 0.1);
-  --status-success: #059669;
-  --status-success-subtle: rgba(5, 150, 105, 0.12);
-  --status-warning: #D97706;
-  --status-warning-subtle: rgba(217, 119, 6, 0.12);
-  --status-danger: #DC2626;
-  --status-danger-subtle: rgba(220, 38, 38, 0.12);
+  --accent-subtle: #E6F0F2;
+
+  --secondary-indigo: #4A6FA5;
+  --secondary-foreground: #FFFFFF;
+  --secondary-sage: #E6F0F2;
+
+  --cta-amber: #E07A5F;
+  --cta-foreground: #111827;
+  --cta-subtle: rgba(224, 122, 95, 0.14);
+  --cta-text: #A64128;
+
+  --status-success: #157347;
+  --status-success-subtle: rgba(21, 115, 71, 0.12);
+  --status-warning: #B45309;
+  --status-warning-subtle: rgba(180, 83, 9, 0.12);
+  --status-danger: #B91C1C;
+  --status-danger-subtle: rgba(185, 28, 28, 0.12);
 }
 
 .dark {
-  --bg-primary: #09090B;
-  --bg-surface: #18181B;
-  --bg-elevated: #27272A;
-  --text-primary: #F4F4F5;
-  --text-muted: #A1A1AA;
-  --border-subtle: #27272A;
-  --accent-primary: #8B5CF6;
+  --bg-primary: #0F172A;
+  --bg-surface: #1E293B;
+  --bg-elevated: #27374D;
+  --text-primary: #F8F9FA;
+  --text-muted: #CBD5E1;
+  --border-subtle: #334155;
+
+  --accent-primary: #4A6FA5;
   --accent-foreground: #FFFFFF;
-  --accent-subtle: rgba(139, 92, 246, 0.15);
-  --status-success: #10B981;
-  --status-success-subtle: rgba(16, 185, 129, 0.15);
-  --status-warning: #F59E0B;
-  --status-warning-subtle: rgba(245, 158, 11, 0.15);
-  --status-danger: #EF4444;
-  --status-danger-subtle: rgba(239, 68, 68, 0.15);
+  --accent-subtle: rgba(74, 111, 165, 0.24);
+
+  --secondary-indigo: #7A9CC6;
+  --secondary-foreground: #0F172A;
+  --secondary-sage: #27374D;
+
+  --cta-amber: #E07A5F;
+  --cta-foreground: #0F172A;
+  --cta-subtle: rgba(224, 122, 95, 0.2);
+  --cta-text: #F4A28C;
+
+  --status-success: #34D399;
+  --status-success-subtle: rgba(52, 211, 153, 0.16);
+  --status-warning: #FBBF24;
+  --status-warning-subtle: rgba(251, 191, 36, 0.16);
+  --status-danger: #F87171;
+  --status-danger-subtle: rgba(248, 113, 113, 0.16);
 }
 
 * {
@@ -46,12 +78,24 @@ html,
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
-/* Accessible focus outlines */
+/* Visible WCAG 2.2 AA keyboard focus ring */
 :focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
+}
+
+/* Respect user reduced-motion OS preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

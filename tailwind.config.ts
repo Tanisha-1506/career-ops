@@ -2,9 +2,7 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   darkMode: "class",
-  content: [
-    "./src/**/*.{js,ts,jsx,tsx,mdx}"
-  ],
+  content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       colors: {
@@ -18,6 +16,17 @@ const config: Config = {
           DEFAULT: "var(--accent-primary)",
           foreground: "var(--accent-foreground)",
           subtle: "var(--accent-subtle)"
+        },
+        secondary: {
+          DEFAULT: "var(--secondary-indigo)",
+          foreground: "var(--secondary-foreground)",
+          sage: "var(--secondary-sage)"
+        },
+        cta: {
+          DEFAULT: "var(--cta-amber)",
+          foreground: "var(--cta-foreground)",
+          subtle: "var(--cta-subtle)",
+          text: "var(--cta-text)"
         },
         success: {
           DEFAULT: "var(--status-success)",
@@ -33,8 +42,21 @@ const config: Config = {
         }
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Inter", "system-ui", "-apple-system", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"]
+        sans: [
+          "var(--font-sans)",
+          "Inter",
+          "Segoe UI",
+          "system-ui",
+          "-apple-system",
+          "sans-serif"
+        ],
+        mono: [
+          "var(--font-mono)",
+          "ui-monospace",
+          "Cascadia Code",
+          "SFMono-Regular",
+          "monospace"
+        ]
       }
     }
   },

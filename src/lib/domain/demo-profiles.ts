@@ -136,6 +136,7 @@ export function createDemoStudentTwin(
     savedOpportunityIds: [],
     opportunityReadinessCache: {},
     mentorMessages: [],
+    resumeDraft: null,
     progressEvents: [
       {
         id: `evt-demo-init-${Date.now()}`,

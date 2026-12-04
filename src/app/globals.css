@@ -99,3 +99,33 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Clean A4/Letter PDF print isolation for Digital Twin Resume Builder */
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #111827 !important;
+  }
+
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  main#main-content {
+    padding-left: 0 !important;
+  }
+
+  #forge-resume-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    background: #FFFFFF !important;
+    color: #111827 !important;
+  }
+}

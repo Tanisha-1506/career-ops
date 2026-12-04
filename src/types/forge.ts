@@ -15,6 +15,10 @@ import {
   OpportunityCategorySchema,
   OpportunityItemSchema,
   ProgressEventSchema,
+  ResumeDraftSchema,
+  ResumeEducationEntrySchema,
+  ResumeProjectEntrySchema,
+  ResumeTemplateModeSchema,
   RoadmapMilestoneSchema,
   RoadmapPhaseSchema,
   RoadmapRevisionProposalSchema,
@@ -52,6 +56,10 @@ export type SpecialistRole = z.infer<typeof SpecialistRoleSchema>;
 export type MentorResponseAI = z.infer<typeof MentorResponseAISchema>;
 export type MentorMessage = z.infer<typeof MentorMessageSchema>;
 export type ProgressEvent = z.infer<typeof ProgressEventSchema>;
+export type ResumeTemplateMode = z.infer<typeof ResumeTemplateModeSchema>;
+export type ResumeEducationEntry = z.infer<typeof ResumeEducationEntrySchema>;
+export type ResumeProjectEntry = z.infer<typeof ResumeProjectEntrySchema>;
+export type ResumeDraft = z.infer<typeof ResumeDraftSchema>;
 export type CareerDigitalTwin = z.infer<typeof CareerDigitalTwinSchema>;
 export type KnowledgeRecord = z.infer<typeof KnowledgeRecordSchema>;
 

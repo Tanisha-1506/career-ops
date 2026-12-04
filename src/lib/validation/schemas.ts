@@ -444,10 +444,53 @@ export const ProgressEventSchema = z.object({
     "proposal_approved",
     "proposal_rejected",
     "weekly_plan_generated",
+    "resume_updated",
     "demo_loaded",
     "twin_recovered"
   ]),
   summary: z.string().min(3).max(300)
+});
+
+export const ResumeEducationEntrySchema = z.object({
+  id: z.string().min(1).max(80),
+  institution: z.string().min(2).max(160),
+  credential: z.string().min(2).max(160),
+  year: z.string().min(2).max(60),
+  scoreNote: z.string().max(80).default("")
+});
+
+export const ResumeProjectEntrySchema = z.object({
+  id: z.string().min(1).max(80),
+  title: z.string().min(2).max(160),
+  subtitle: z.string().max(160).default(""),
+  period: z.string().max(60).default(""),
+  linkUrl: z.string().max(300).default(""),
+  bullets: z.array(z.string().min(3).max(260)).min(1).max(5),
+  isVerifiedFromTwin: z.boolean().default(false),
+  sourceMilestoneId: z.string().max(80).optional()
+});
+
+export const ResumeTemplateModeSchema = z.enum([
+  "ats_internship_resume",
+  "academic_scholarship_cv",
+  "proof_of_work_brief"
+]);
+
+export const ResumeDraftSchema = z.object({
+  templateMode: ResumeTemplateModeSchema.default("ats_internship_resume"),
+  fullName: z.string().min(1).max(100),
+  headline: z.string().min(3).max(160),
+  email: z.string().max(120).default(""),
+  location: z.string().max(120).default(""),
+  portfolioOrGithubUrl: z.string().max(300).default(""),
+  linkedinUrl: z.string().max(300).default(""),
+  summary: z.string().min(10).max(650),
+  targetOpportunityId: z.string().nullable().default(null),
+  includeInProgressRoadmap: z.boolean().default(true),
+  educationEntries: z.array(ResumeEducationEntrySchema).max(6).default([]),
+  projectsAndProof: z.array(ResumeProjectEntrySchema).max(10).default([]),
+  achievements: z.array(z.string().min(3).max(220)).max(10).default([]),
+  updatedAt: z.string()
 });
 
 export const CareerDigitalTwinSchema = z.object({
@@ -481,6 +524,7 @@ export const CareerDigitalTwinSchema = z.object({
     )
     .default({}),
   mentorMessages: z.array(MentorMessageSchema).default([]),
+  resumeDraft: ResumeDraftSchema.nullable().default(null),
   progressEvents: z.array(ProgressEventSchema).default([])
 });
 

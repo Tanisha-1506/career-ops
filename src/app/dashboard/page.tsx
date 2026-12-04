@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Compass,
   Download,
+  FileText,
   FlaskConical,
   GitPullRequest,
   Loader2,
@@ -216,14 +217,23 @@ export default function DashboardPage() {
             </h1>
           </div>
 
-          <div className="px-3.5 py-2 rounded-xl border border-border bg-surface text-xs flex items-center gap-2.5 self-start sm:self-auto">
-            <Zap className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
-            <div>
-              <div className="font-semibold">
-                Level {momentum.level} · {momentum.levelTitle}
-              </div>
-              <div className="text-muted">
-                {momentum.xp} XP · {twin.demonstratedCompetencies.length} verified skill(s)
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            <Link
+              href="/profile#resume"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cta text-cta-foreground text-xs font-semibold shadow-sm hover:opacity-95 transition-opacity"
+            >
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+              Build Resume / CV
+            </Link>
+            <div className="px-3.5 py-2 rounded-xl border border-border bg-surface text-xs flex items-center gap-2.5">
+              <Zap className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
+              <div>
+                <div className="font-semibold">
+                  Level {momentum.level} · {momentum.levelTitle}
+                </div>
+                <div className="text-muted">
+                  {momentum.xp} XP · {twin.demonstratedCompetencies.length} verified skill(s)
+                </div>
               </div>
             </div>
           </div>

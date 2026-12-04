@@ -60,6 +60,7 @@ export function createEmptyDigitalTwin(
     savedOpportunityIds: [],
     opportunityReadinessCache: {},
     mentorMessages: [],
+    resumeDraft: null,
     progressEvents: [
       {
         id: `evt-${Date.now()}`,

@@ -33,6 +33,13 @@ import {
   VERIFIED_KNOWLEDGE_RECORDS
 } from "@/lib/knowledge/career-kb";
 import {
+  buildResumeFromTwin,
+  evaluateResumeReadiness,
+  formatResumeAsMarkdown,
+  formatResumeAsPlainText,
+  syncCompletedMilestonesIntoResume
+} from "@/lib/domain/resume-builder";
+import {
   buildOfflineDemoRecommendations,
   buildOfflineDemoRevisionProposal,
   buildOfflineDemoRoadmap,
@@ -584,5 +591,74 @@ describe("Forge — Deterministic Domain, DAG, Scheduler, Scenario Lab & Storage
       assert.equal(c10Roadmap.phases.length, 4, `Expected 4 Class 10 phases for ${dom}`);
       assert.equal(validateRoadmapGraph(c10Roadmap).valid, true);
     }
+  });
+
+  it("11. synthesises stage-adaptive Resumes from Digital Twin, syncs completed milestones, checks ATS readiness, and exports safely", async () => {
+    const class10Twin = createDemoStudentTwin("class10");
+    const c10Resume = buildResumeFromTwin(class10Twin);
+    assert.equal(c10Resume.templateMode, "academic_scholarship_cv");
+    assert.ok(c10Resume.educationEntries.length >= 1);
+
+    let engTwin = createDemoStudentTwin("engineering");
+    const initialResume = buildResumeFromTwin(engTwin);
+    assert.equal(initialResume.templateMode, "ats_internship_resume");
+
+    // Complete Milestone 1 in activeRoadmap and sync into Resume Proof-of-Work
+    let rm = engTwin.activeRoadmap!;
+    for (const t of rm.phases[0].milestones[0].tasks) {
+      rm = toggleTaskCompletion(rm, t.id).updatedRoadmap;
+    }
+    engTwin = {
+      ...engTwin,
+      activeRoadmap: rm,
+      demonstratedCompetencies: [
+        {
+          skill: "Python",
+          milestoneId: rm.phases[0].milestones[0].id,
+          milestoneTitle: rm.phases[0].milestones[0].title,
+          verifiedAt: new Date().toISOString()
+        }
+      ]
+    };
+
+    const { updatedDraft, newlySyncedCount } = syncCompletedMilestonesIntoResume(
+      initialResume,
+      engTwin
+    );
+    assert.equal(newlySyncedCount, 1);
+    assert.equal(updatedDraft.projectsAndProof[0].isVerifiedFromTwin, true);
+
+    // Readiness check against GSoC + unsafe URL rejection
+    const withTarget = {
+      ...updatedDraft,
+      targetOpportunityId: "opp-gsoc",
+      portfolioOrGithubUrl: "http://insecure.example.com"
+    };
+    const reportBadLink = evaluateResumeReadiness(withTarget, engTwin);
+    assert.equal(
+      reportBadLink.completenessChecks.find((c) => c.id === "links_safe")?.passed,
+      false
+    );
+
+    const safeDraft = {
+      ...withTarget,
+      portfolioOrGithubUrl: "https://github.com/Tanisha-1506/career-ops"
+    };
+    const reportGood = evaluateResumeReadiness(safeDraft, engTwin);
+    assert.equal(
+      reportGood.completenessChecks.find((c) => c.id === "links_safe")?.passed,
+      true
+    );
+    assert.ok(reportGood.completenessScorePercent >= 70);
+
+    const md = formatResumeAsMarkdown(safeDraft, engTwin);
+    const txt = formatResumeAsPlainText(safeDraft, engTwin);
+    assert.ok(md.includes("## Skills & Competencies"));
+    assert.ok(md.includes("https://github.com/Tanisha-1506/career-ops"));
+    assert.ok(txt.includes("SKILLS & COMPETENCIES"));
+
+    // Verify Digital Twin IndexedDB/memory persistence preserves resumeDraft
+    const saved = await saveDigitalTwin({ ...engTwin, resumeDraft: safeDraft });
+    assert.equal(saved.resumeDraft?.templateMode, "ats_internship_resume");
   });
 });

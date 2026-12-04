@@ -44,16 +44,31 @@ export default function LandingPage() {
 
       {/* Wrap-safe responsive header (zero overflow at 320px) */}
       <header className="border-b border-border bg-surface/90 backdrop-blur-sm sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-accent-foreground font-bold text-sm">
-              FG
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-accent flex items-center justify-center text-accent-foreground shadow-sm">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-6 h-6 sm:w-7 sm:h-7"
+                aria-hidden="true"
+              >
+                <path d="M4 10h12a4 4 0 0 0 4-4H7L4 10Z" />
+                <path d="M9 10v5a2 2 0 0 1-2 2H5v3h14v-3h-2a2 2 0 0 1-2-2v-5" />
+                <path d="m17 3 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" />
+              </svg>
             </div>
             <div>
-              <span className="font-semibold tracking-tight text-sm">Forge</span>
-              <span className="hidden md:inline text-xs text-muted ml-2">
+              <div className="font-extrabold tracking-tight text-xl sm:text-2xl leading-none text-foreground">
+                Forge
+              </div>
+              <div className="text-[11px] sm:text-xs text-muted mt-1 font-medium">
                 Personal AI Career Operating System
-              </span>
+              </div>
             </div>
           </div>
 
@@ -93,9 +108,33 @@ export default function LandingPage() {
 
       <main id="landing-main" tabIndex={-1} className="flex-1 outline-none">
         <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-12 sm:pt-16 sm:pb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-elevated text-xs font-medium text-accent mb-6">
-            <Sparkles className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
-            <span>Your future. One step ahead. · Class 10 to Early-Career</span>
+          {/* Fuller Hero Brand Lockup */}
+          <div className="flex flex-wrap items-center gap-4 mb-6">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-accent flex items-center justify-center text-accent-foreground shadow-sm">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-8 h-8 sm:w-9 sm:h-9"
+                aria-hidden="true"
+              >
+                <path d="M4 10h12a4 4 0 0 0 4-4H7L4 10Z" />
+                <path d="M9 10v5a2 2 0 0 1-2 2H5v3h14v-3h-2a2 2 0 0 1-2-2v-5" />
+                <path d="m17 3 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" />
+              </svg>
+            </div>
+            <div>
+              <div className="text-3xl sm:text-4xl font-extrabold tracking-tight text-accent leading-none">
+                Forge
+              </div>
+              <div className="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border bg-elevated text-xs font-medium text-foreground">
+                <Sparkles className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
+                <span>Your future. One step ahead. · Class 10 to Early-Career</span>
+              </div>
+            </div>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight max-w-3xl text-foreground">

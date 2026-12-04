@@ -66,12 +66,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-surface border-r border-border">
         <div className="p-5 flex items-center justify-between border-b border-border">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-accent-foreground font-bold text-sm">
-              FG
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-xl bg-accent flex items-center justify-center text-accent-foreground shadow-sm">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-5 h-5"
+                aria-hidden="true"
+              >
+                <path d="M4 10h12a4 4 0 0 0 4-4H7L4 10Z" />
+                <path d="M9 10v5a2 2 0 0 1-2 2H5v3h14v-3h-2a2 2 0 0 1-2-2v-5" />
+                <path d="m17 3 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" />
+              </svg>
             </div>
             <div>
-              <div className="font-semibold tracking-tight text-sm leading-none text-foreground">
+              <div className="font-bold tracking-tight text-lg leading-none text-foreground">
                 Forge
               </div>
               <div className="text-[11px] text-muted mt-1">
@@ -195,11 +208,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Top Header (320px+ wrap-safe) */}
       <header className="lg:hidden sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-surface border-b border-border">
-        <Link href="/" className="flex items-center gap-2 min-h-[40px]">
-          <div className="w-7 h-7 rounded-md bg-accent flex items-center justify-center text-accent-foreground font-bold text-xs">
-            FG
+        <Link href="/" className="flex items-center gap-2.5 min-h-[40px]">
+          <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-accent-foreground shadow-sm">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4"
+              aria-hidden="true"
+            >
+              <path d="M4 10h12a4 4 0 0 0 4-4H7L4 10Z" />
+              <path d="M9 10v5a2 2 0 0 1-2 2H5v3h14v-3h-2a2 2 0 0 1-2-2v-5" />
+              <path d="m17 3 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" />
+            </svg>
           </div>
-          <span className="font-semibold text-sm">Forge</span>
+          <span className="font-bold text-base tracking-tight">Forge</span>
         </Link>
 
         <div className="flex items-center gap-1.5">

@@ -1,4 +1,4 @@
-# CareerOps 2.0 — AI System Design & Deterministic Controls (`docs/AI_DESIGN.md`)
+# Forge — AI System Design & Deterministic Controls (`docs/AI_DESIGN.md`)
 
 ## 1. Hybrid Deterministic + AI Responsibility Matrix
 

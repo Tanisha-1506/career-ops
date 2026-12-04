@@ -6,7 +6,7 @@ import {
   MentorResponseAI,
   OpportunityItem,
   RoadmapRevisionProposal
-} from "@/types/career-ops";
+} from "@/types/forge";
 import {
   calculateRoadmapProgress,
   enforceStageFraming,
@@ -159,7 +159,7 @@ export function generateDeterministicRecommendations(
 
   return {
     recommendations: enforceStageFraming(rawRecs, stage),
-    analystSummary: `Evaluated ${STAGE_LABELS[stage]} context (${assessment.weeklyHoursAvailable}h/wk, budget: ${assessment.learningBudget.replace(/_/g, " ")}) against CareerOps Verified Knowledge Base (${VERIFIED_KNOWLEDGE_RECORDS.length} primary-source pathways).`
+    analystSummary: `Evaluated ${STAGE_LABELS[stage]} context (${assessment.weeklyHoursAvailable}h/wk, budget: ${assessment.learningBudget.replace(/_/g, " ")}) against Forge Verified Knowledge Base (${VERIFIED_KNOWLEDGE_RECORDS.length} primary-source pathways).`
   };
 }
 

@@ -14,7 +14,7 @@ import {
   isSafeExternalUrl,
   sanitizeUntrustedText
 } from "@/lib/security/guardrails";
-import { OpportunityItem } from "@/types/career-ops";
+import { OpportunityItem } from "@/types/forge";
 
 const OpportunityRequestSchema = z.object({
   assessment: AssessmentDataSchema,

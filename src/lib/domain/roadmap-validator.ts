@@ -1,4 +1,4 @@
-import { CareerRoadmap, RoadmapValidationResult } from "@/types/career-ops";
+import { CareerRoadmap, RoadmapValidationResult } from "@/types/forge";
 
 /**
  * Validates a CareerRoadmap as a strict Directed Acyclic Graph (DAG):

@@ -1,4 +1,4 @@
-import { OpportunityItem } from "@/types/career-ops";
+import { OpportunityItem } from "@/types/forge";
 
 /**
  * Curated Opportunity & Official Portal Catalogue (`src/lib/domain/opportunities-catalog.ts`).

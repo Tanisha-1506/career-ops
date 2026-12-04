@@ -13,7 +13,7 @@ import {
   Users
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 
 export default function SettingsPage() {
   const {
@@ -28,7 +28,7 @@ export default function SettingsPage() {
     createNewGuestProfile,
     deleteCurrentProfile,
     wipeAllProfiles
-  } = useCareerOps();
+  } = useForge();
 
   const [guestName, setGuestName] = useState("");
   const [confirmWipe, setConfirmWipe] = useState(false);

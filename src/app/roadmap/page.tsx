@@ -22,7 +22,7 @@ import {
   X
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 import {
   applyApprovedProposal,
   calculateRoadmapProgress,
@@ -34,7 +34,7 @@ import { generateDeterministicRevisionProposal } from "@/lib/domain/intelligence
 import { buildDeterministicWeeklyPlan } from "@/lib/domain/weekly-scheduler";
 
 export default function RoadmapPage() {
-  const { twin, isHydrating, aiStatus, updateTwin } = useCareerOps();
+  const { twin, isHydrating, aiStatus, updateTwin } = useForge();
 
   const [viewMode, setViewMode] = useState<"interactive" | "accessible_list">(
     "interactive"

@@ -1,12 +1,12 @@
 import { openDB, IDBPDatabase } from "idb";
-import { CareerDigitalTwin } from "@/types/career-ops";
+import { CareerDigitalTwin } from "@/types/forge";
 import {
   AssessmentDataSchema,
   CareerDigitalTwinSchema
 } from "@/lib/validation/schemas";
 import { createEmptyDigitalTwin } from "@/lib/domain/career-engine";
 
-const DB_NAME = "career-ops-digital-twin-db";
+const DB_NAME = "forge-digital-twin-db";
 const DB_VERSION = 2;
 const STORE_TWINS = "twins";
 const STORE_META = "meta";

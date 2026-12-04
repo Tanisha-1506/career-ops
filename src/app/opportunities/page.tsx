@@ -16,14 +16,14 @@ import {
   XCircle
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 import { CURATED_OPPORTUNITIES } from "@/lib/domain/opportunities-catalog";
 import { evaluateOpportunityEligibility } from "@/lib/domain/career-engine";
 import {
   evaluateDeterministicOpportunityReadiness,
   generateDeterministicRevisionProposal
 } from "@/lib/domain/intelligence";
-import { OpportunityCategory, OpportunityItem } from "@/types/career-ops";
+import { OpportunityCategory, OpportunityItem } from "@/types/forge";
 
 const KIND_LABELS: Record<OpportunityItem["recordKind"], string> = {
   recurring_opportunity: "Recurring Program",
@@ -33,7 +33,7 @@ const KIND_LABELS: Record<OpportunityItem["recordKind"], string> = {
 
 export default function OpportunitiesPage() {
   const router = useRouter();
-  const { twin, isHydrating, aiStatus, updateTwin } = useCareerOps();
+  const { twin, isHydrating, aiStatus, updateTwin } = useForge();
 
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [eligFilter, setEligFilter] = useState<string>("all");
@@ -534,7 +534,7 @@ export default function OpportunitiesPage() {
         <div className="p-3.5 rounded-xl border border-border bg-elevated/60 flex items-start gap-2 text-[11px] text-muted">
           <ShieldAlert className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            External Trust Policy: External pages are untrusted sources. Career Ops never auto-submits applications or guarantees selection.
+            External Trust Policy: External pages are untrusted sources. Forge never auto-submits applications or guarantees selection.
           </span>
         </div>
       </div>

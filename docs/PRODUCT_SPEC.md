@@ -1,6 +1,6 @@
-# CareerOps 2.0 — Product Specification (`docs/PRODUCT_SPEC.md`)
+# Forge — Product Specification (`docs/PRODUCT_SPEC.md`)
 
-**Product Name:** CareerOps 2.0  
+**Product Name:** Forge  
 **Tagline:** Your future. One step ahead.  
 **Category:** Personal AI Career Operating System  
 **Competition:** PromptWars × Referral Community (Hack2skill) — Vertical: AI-Powered Career OS

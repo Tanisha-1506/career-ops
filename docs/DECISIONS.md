@@ -1,11 +1,11 @@
-# CareerOps 2.0 — Architectural Decision Records (`docs/DECISIONS.md`)
+# Forge — Architectural Decision Records (`docs/DECISIONS.md`)
 
 ## ADR-001: Modular Monolith with Next.js 15 App Router & Strict TypeScript
-- **Decision:** Implement CareerOps as a single Next.js 15 App Router TypeScript repository separating `src/app`, `src/components`, `src/lib/domain`, `src/lib/knowledge`, `src/lib/ai`, `src/lib/db`, `src/lib/security`, and `src/lib/validation`.
+- **Decision:** Implement Forge as a single Next.js 15 App Router TypeScript repository separating `src/app`, `src/components`, `src/lib/domain`, `src/lib/knowledge`, `src/lib/ai`, `src/lib/db`, `src/lib/security`, and `src/lib/validation`.
 - **Rationale:** Isolates `GEMINI_API_KEY` on the server, deploys at ₹0 on Vercel Hobby, keeps repository size `< 1 MB` (well below the `< 10 MB` PromptWars cap), and enables 100% pure unit testing of domain rules.
 
 ## ADR-002: IndexedDB v2 Digital Twin with Corruption Quarantine & Salvage
-- **Decision:** Store student Digital Twins locally in IndexedDB v2 (`career-ops-digital-twin-db`) with `twins`, `meta`, and `quarantine` stores, `v1 -> v2` competency migration, and partial-field salvage (`migrateAndRecoverTwin`) if a record fails full Zod validation.
+- **Decision:** Store student Digital Twins locally in IndexedDB v2 (`forge-digital-twin-db`) with `twins`, `meta`, and `quarantine` stores, `v1 -> v2` competency migration, and partial-field salvage (`migrateAndRecoverTwin`) if a record fails full Zod validation.
 - **Rationale:** Protects minor/Class 10 student privacy without external cloud databases and ensures schema evolution or partial storage corruption never silently erases a student's assessment or progress without preserving the raw snapshot in `quarantine`.
 
 ## ADR-003: Genuine Deterministic Offline Intelligence Engine + Verified Knowledge Base

@@ -1,8 +1,8 @@
 {
-  "name": "career-ops",
+  "name": "forge",
   "version": "1.0.0",
   "private": true,
-  "description": "Career Ops — Personal AI Career Operating System (Your future. One step ahead.)",
+  "description": "Forge — Personal AI Career Operating System (Your future. One step ahead.)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

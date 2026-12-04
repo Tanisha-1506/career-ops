@@ -19,7 +19,7 @@ import {
   X,
   Zap
 } from "lucide-react";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 import { computeMomentumStats } from "@/lib/domain/career-engine";
 
 const NAV_ITEMS = [
@@ -35,7 +35,7 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { twin, theme, toggleTheme, aiStatus } = useCareerOps();
+  const { twin, theme, toggleTheme, aiStatus } = useForge();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -68,11 +68,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="p-5 flex items-center justify-between border-b border-border">
           <Link href="/" className="flex items-center gap-2.5 group">
             <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-accent-foreground font-bold text-sm">
-              CO
+              FG
             </div>
             <div>
               <div className="font-semibold tracking-tight text-sm leading-none text-foreground">
-                Career Ops
+                Forge
               </div>
               <div className="text-[11px] text-muted mt-1">
                 Your future. One step ahead.
@@ -197,9 +197,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="lg:hidden sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-surface border-b border-border">
         <Link href="/" className="flex items-center gap-2 min-h-[40px]">
           <div className="w-7 h-7 rounded-md bg-accent flex items-center justify-center text-accent-foreground font-bold text-xs">
-            CO
+            FG
           </div>
-          <span className="font-semibold text-sm">Career Ops</span>
+          <span className="font-semibold text-sm">Forge</span>
         </Link>
 
         <div className="flex items-center gap-1.5">

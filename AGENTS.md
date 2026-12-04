@@ -1,7 +1,7 @@
-# AGENTS.md — CareerOps 2.0 Agent Architecture & Engineering Guardrails
+# AGENTS.md — Forge Agent Architecture & Engineering Guardrails
 
 ## 1. Hybrid Intelligence Model
-CareerOps combines a **server-side Gemini AI Orchestrator** (`src/lib/ai/orchestrator.ts`) with a **pure Deterministic Career Intelligence & Rule Engine** (`src/lib/domain/*` + `src/lib/knowledge/career-kb.ts`):
+Forge combines a **server-side Gemini AI Orchestrator** (`src/lib/ai/orchestrator.ts`) with a **pure Deterministic Career Intelligence & Rule Engine** (`src/lib/domain/*` + `src/lib/knowledge/career-kb.ts`):
 
 1. **Career Analyst (`orchestrateFollowUpQuestions`, `orchestrateCareerDiscovery` / `generateDeterministicRecommendations`)**
    - Generates 1–2 non-repetitive clarification questions when onboarding inputs are ambiguous.

@@ -1,4 +1,4 @@
-# CareerOps 2.0
+# Forge
 
 > **Your future. One step ahead.**  
 > Personal AI Career Operating System — Built for **PromptWars × Referral Community (Hack2skill)**  
@@ -36,13 +36,13 @@ Students face four recurring failures in existing tools:
 | **5. Command Centre & Planner** | `/dashboard` | Answers four student questions at a glance (*Current Focus, Next Single Action, Why It Matters, Progress & Pace*), packs weekly tasks by priority (`high` > `medium` > `low`) without silent task truncation, detects context mismatches, and exports **RFC 5545 `.ics` calendars** skipping blocked exam dates. |
 | **6. Opportunity Radar** | `/opportunities` | Distinguishes `Recurring Program`, `Official Directory`, and `Demo Sample` records across NCERT, DST INSPIRE, NSP, AICTE, GSoC, Kaggle, Design, Law & Skill India, enforces deterministic eligibility (`eligible` / `ineligible` / `unknown`), and evaluates readiness both live and offline. |
 | **7. Context-Grounded Mentor** | `/mentor` | Routes student questions across 5 specialised roles (*Career Analyst, Roadmap Architect, Plan Reviewer, Opportunity Analyst, Career Coach*) grounded in the student's live Digital Twin, with transparent offline deterministic fallback when `GEMINI_API_KEY` is absent. |
-| **8. Career Digital Twin v2** | `/profile`, `/settings` | Local IndexedDB v2 store (`career-ops-digital-twin-db`) separating **Milestone-Demonstrated Competencies** from **Self-Reported Skills**, isolating multiple profiles/demos, quarantining & salvaging corrupted state instead of silently wiping progress, and providing JSON export/import + one-click deletion. |
+| **8. Career Digital Twin v2** | `/profile`, `/settings` | Local IndexedDB v2 store (`forge-digital-twin-db`) separating **Milestone-Demonstrated Competencies** from **Self-Reported Skills**, isolating multiple profiles/demos, quarantining & salvaging corrupted state instead of silently wiping progress, and providing JSON export/import + one-click deletion. |
 
 ---
 
 ## 3. Hybrid Deterministic + AI Decision Logic
 
-CareerOps strictly separates **open-ended synthesis** from **invariant state & mathematical authority**:
+Forge strictly separates **open-ended synthesis** from **invariant state & mathematical authority**:
 
 - **Deterministic Engine Authority (`src/lib/domain/*`):**
   - Roadmap DAG integrity (`validateRoadmapGraph` — cycle, self-loop, phase-order, and missing-prerequisite rejection).
@@ -62,7 +62,7 @@ CareerOps strictly separates **open-ended synthesis** from **invariant state & m
 ## 4. Technical Architecture
 
 ```text
-career ops/
+forge/
 ├── src/
 │   ├── app/
 │   │   ├── api/ai/{status,discover,roadmap,opportunities,mentor}/route.ts
@@ -72,7 +72,7 @@ career ops/
 │   │   └── page.tsx                    # Landing page with Class 10 / UG / Commerce demo presets
 │   ├── components/
 │   │   ├── app-shell.tsx               # Skip link, Escape-closing ARIA dialog drawer, status badge
-│   │   └── providers/career-ops-provider.tsx
+│   │   └── providers/forge-provider.tsx
 │   ├── lib/
 │   │   ├── ai/{gemini-client.ts,orchestrator.ts}
 │   │   ├── db/twin-store.ts            # IndexedDB v2 + v1->v2 migration + corruption quarantine
@@ -80,9 +80,9 @@ career ops/
 │   │   ├── knowledge/career-kb.ts      # 10 primary-source verified pathways & validator
 │   │   ├── security/guardrails.ts      # Bounded rate limiter, NFKC/bidi/tag sanitizer, SSRF-safe URL verifier
 │   │   └── validation/schemas.ts       # Strict Zod schemas
-│   └── types/career-ops.ts
+│   └── types/forge.ts
 ├── tests/
-│   ├── career-ops.test.ts              # 10 deterministic domain, DAG, scheduler, KB & DB tests
+│   ├── forge.test.ts                   # 10 deterministic domain, DAG, scheduler, KB & DB tests
 │   ├── ai-and-security.test.ts         # 5 security guardrail & mocked Gemini client tests
 │   └── run-tests.mjs                   # TypeScript + Node 22 native test runner
 ├── docs/                               # Architecture, AI design, traceability, test report & demo script
@@ -94,7 +94,7 @@ career ops/
 
 ## 5. Accessibility (WCAG 2.2 AA) & Visual Design System
 
-CareerOps uses a calm, low-eye-strain **60-30-10 Warm Daylight** default theme (with an accessible Obsidian Dark toggle):
+Forge uses a calm, low-eye-strain **60-30-10 Warm Daylight** default theme (with an accessible Obsidian Dark toggle):
 - **60% Background:** Warm Off-White `#F8F9FA` (`#FFFFFF` elevated cards) reducing eye strain during assessments and roadmaps.
 - **Primary Brand:** Calm Slate Blue `#2B4C7E` (`> 8.3:1` contrast against `#F8F9FA`).
 - **30% Secondary UI:** Muted Sage `#E6F0F2` surfaces & Soft Indigo `#4A6FA5` badges/progress accents.
@@ -150,10 +150,10 @@ npm run dev             # Start local server at http://localhost:3000
 
 ## 8. Assumptions, Limitations & Competition Disclosures
 
-1. **Browser-Local Digital Twin Persistence:** To preserve student privacy (especially for Class 10 minors) and operate at ₹0 without external cloud database credentials, Digital Twin profiles persist locally in the browser's IndexedDB (`career-ops-digital-twin-db`), with JSON export/import for cross-device portability.
+1. **Browser-Local Digital Twin Persistence:** To preserve student privacy (especially for Class 10 minors) and operate at ₹0 without external cloud database credentials, Digital Twin profiles persist locally in the browser's IndexedDB (`forge-digital-twin-db`), with JSON export/import for cross-device portability.
 2. **In-Memory Serverless Rate Limiting:** Rate limiting in `guardrails.ts` is per Node.js process instance; multi-region distributed enforcement would require an external KV/Redis adapter.
 3. **Optional Live Gemini Key:** When `GEMINI_API_KEY` is not set in `.env.local` or Vercel Environment Variables, `/api/ai/status` honestly reports `configured: false` and the UI runs on the clearly badged **Deterministic Offline Engine**—never disguising deterministic outputs as live LLM calls.
-4. **No Automated External Submissions:** CareerOps never auto-submits scholarship, exam, or internship forms on a student's behalf.
+4. **No Automated External Submissions:** Forge never auto-submits scholarship, exam, or internship forms on a student's behalf.
 5. **Competition Attempt Limit Note:** While the general Google Doc submission guide mentions three attempts, the event-specific PromptWars instructions specify a **maximum of 2 attempts**—this project strictly follows the **2-attempt** limit.
 
 ---

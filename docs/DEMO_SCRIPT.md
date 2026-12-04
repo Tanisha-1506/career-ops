@@ -1,4 +1,4 @@
-# CareerOps 2.0 — Live Demonstration Script (`docs/DEMO_SCRIPT.md`)
+# Forge — Live Demonstration Script (`docs/DEMO_SCRIPT.md`)
 
 **Target Duration:** 4–5 minutes  
 **Primary Showcase Persona (User Confirmed):** **Ananya — Class 10 Explorer** (Hyderabad, enjoys Biology, Mathematics & Visual Storytelling, `6h/week` study pace alongside Class 10 board exam prep, `₹0` free-only budget, undecided on Class 11 stream).
@@ -6,7 +6,7 @@
 ## 10-Step Competition Demonstration Walkthrough
 
 1. **Load Class 10 Explorer Persona (`/`):**
-   - Open CareerOps in its calm Warm Off-White (`#F8F9FA`) & Slate Blue (`#2B4C7E`) interface.
+   - Open Forge in its calm Warm Off-White (`#F8F9FA`) & Slate Blue (`#2B4C7E`) interface.
    - Click **"Load Class 10 Demo (Ananya)"** (note that **2nd-Yr Engineering** and **Commerce & Policy** demo presets are also available in 1 click).
 2. **Inspect Progressive 4-Step Assessment (`/onboarding`):**
    - Show Ananya's saved Class 10 context across the 4 accessible steps (`Stage & Academics`, `Interests & Strengths`, `Goals & Pace`, `Review & Clarify`), including `6h/week` availability, `₹0` budget, and optional blocked board-exam dates.

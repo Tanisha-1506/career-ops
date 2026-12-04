@@ -1,6 +1,6 @@
 # Third-Party Open-Source Notices (`THIRD_PARTY_NOTICES.md`)
 
-CareerOps uses standard permissive open-source packages (MIT / ISC). No proprietary third-party code or paid commercial SDKs are bundled.
+Forge uses standard permissive open-source packages (MIT / ISC). No proprietary third-party code or paid commercial SDKs are bundled.
 
 ## Runtime Dependencies
 | Package | Declared Range | License | Purpose |

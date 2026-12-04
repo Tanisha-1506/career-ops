@@ -20,7 +20,7 @@ import {
   Zap
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 import {
   calculateRoadmapProgress,
   computeMomentumStats,
@@ -44,7 +44,7 @@ function formatSourceBadge(mode: string): { label: string; className: string } {
 }
 
 export default function DashboardPage() {
-  const { twin, isHydrating, aiStatus, updateTwin, loadDemoProfile } = useCareerOps();
+  const { twin, isHydrating, aiStatus, updateTwin, loadDemoProfile } = useForge();
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [planNotice, setPlanNotice] = useState<string | null>(null);
 
@@ -138,7 +138,7 @@ export default function DashboardPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `career-ops-weekly-plan-${twin.profileId}.ics`;
+    a.download = `forge-weekly-plan-${twin.profileId}.ics`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -571,7 +571,7 @@ export default function DashboardPage() {
             <div className="p-3.5 rounded-xl border border-border bg-elevated/60 flex items-start gap-2 text-[11px] text-muted">
               <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                Responsible Guidance: Career Ops supports structured exploration. Discuss stream and career commitments with parents, teachers, or mentors.
+                Responsible Guidance: Forge supports structured exploration. Discuss stream and career commitments with parents, teachers, or mentors.
               </span>
             </div>
           </div>

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { CareerOpsProvider } from "@/components/providers/career-ops-provider";
+import { ForgeProvider } from "@/components/providers/forge-provider";
 
 export const metadata: Metadata = {
-  title: "Career Ops — Your future. One step ahead.",
+  title: "Forge — Your future. One step ahead.",
   description:
     "Context-aware AI Career Operating System helping Class 10, school, and college learners move from uncertainty to calm, verifiable career clarity."
 };
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const THEME_INIT_SCRIPT = `
 (function() {
   try {
-    var saved = localStorage.getItem('career-ops-theme');
+    var saved = localStorage.getItem('forge-theme');
     if (saved === 'dark') {
       document.documentElement.classList.add('dark');
     } else {
@@ -32,7 +32,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="font-sans min-h-screen bg-background text-foreground antialiased">
-        <CareerOpsProvider>{children}</CareerOpsProvider>
+        <ForgeProvider>{children}</ForgeProvider>
       </body>
     </html>
   );

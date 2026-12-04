@@ -13,7 +13,7 @@ import {
   Trash2
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 import {
   AssessmentData,
   EducationStage,
@@ -21,7 +21,7 @@ import {
   LearningStyle,
   SkillConfidence,
   SkillEntry
-} from "@/types/career-ops";
+} from "@/types/forge";
 import { STAGE_LABELS } from "@/lib/domain/career-engine";
 import { generateDeterministicRecommendations } from "@/lib/domain/intelligence";
 import { SYNTHETIC_TEST_ASSESSMENTS } from "@/lib/domain/demo-profiles";
@@ -60,7 +60,7 @@ type FollowUpQuestion = { id: string; question: string; hint?: string };
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { twin, isHydrating, aiStatus, updateTwin, loadDemoProfile } = useCareerOps();
+  const { twin, isHydrating, aiStatus, updateTwin, loadDemoProfile } = useForge();
 
   const [step, setStep] = useState(1);
   const [displayName, setDisplayName] = useState("Explorer");

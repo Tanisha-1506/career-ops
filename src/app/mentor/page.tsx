@@ -11,13 +11,13 @@ import {
   User
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 import { calculateRoadmapProgress, STAGE_LABELS } from "@/lib/domain/career-engine";
 import {
   generateDeterministicMentorReply,
   generateDeterministicRevisionProposal
 } from "@/lib/domain/intelligence";
-import { MentorMessage, SpecialistRole } from "@/types/career-ops";
+import { MentorMessage, SpecialistRole } from "@/types/forge";
 
 const SPECIALIST_LABELS: Record<SpecialistRole, string> = {
   career_analyst: "Career Analyst",
@@ -36,7 +36,7 @@ const QUICK_PROMPTS = [
 
 export default function MentorPage() {
   const router = useRouter();
-  const { twin, isHydrating, aiStatus, updateTwin } = useCareerOps();
+  const { twin, isHydrating, aiStatus, updateTwin } = useForge();
 
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -273,7 +273,7 @@ export default function MentorPage() {
                     ) : (
                       <>
                         <Bot className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                        Career Ops ·{" "}
+                        Forge ·{" "}
                         {msg.specialistUsed
                           ? SPECIALIST_LABELS[msg.specialistUsed]
                           : "Advisor"}

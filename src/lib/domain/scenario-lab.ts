@@ -3,7 +3,7 @@ import {
   LearningBudget,
   ScenarioInput,
   ScenarioSimulationResult
-} from "@/types/career-ops";
+} from "@/types/forge";
 import { calculateRoadmapProgress } from "@/lib/domain/career-engine";
 
 const BUDGET_LABELS: Record<LearningBudget, string> = {

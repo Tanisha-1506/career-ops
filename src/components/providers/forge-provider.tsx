@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { CareerDigitalTwin } from "@/types/career-ops";
+import { CareerDigitalTwin } from "@/types/forge";
 import {
   clearAllLocalData,
   deleteProfileData,
@@ -30,7 +30,7 @@ type ProfileSummary = {
   updatedAt: string;
 };
 
-type CareerOpsContextValue = {
+type ForgeContextValue = {
   twin: CareerDigitalTwin | null;
   isHydrating: boolean;
   theme: "dark" | "light";
@@ -48,9 +48,9 @@ type CareerOpsContextValue = {
   wipeAllProfiles: () => Promise<void>;
 };
 
-const CareerOpsContext = createContext<CareerOpsContextValue | null>(null);
+const ForgeContext = createContext<ForgeContextValue | null>(null);
 
-export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
+export function ForgeProvider({ children }: { children: React.ReactNode }) {
   const [twin, setTwin] = useState<CareerDigitalTwin | null>(null);
   const [isHydrating, setIsHydrating] = useState(true);
   // Warm Off-White Light mode (#F8F9FA) is the primary default per 60-30-10 design system
@@ -107,7 +107,7 @@ export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const storedTheme =
       typeof window !== "undefined"
-        ? (window.localStorage.getItem("career-ops-theme") as "dark" | "light" | null)
+        ? (window.localStorage.getItem("forge-theme") as "dark" | "light" | null)
         : null;
     const initialTheme = storedTheme === "dark" ? "dark" : "light";
     setTheme(initialTheme);
@@ -131,7 +131,7 @@ export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
       setTheme(mode);
       applyThemeClass(mode);
       if (typeof window !== "undefined") {
-        window.localStorage.setItem("career-ops-theme", mode);
+        window.localStorage.setItem("forge-theme", mode);
       }
     },
     [applyThemeClass]
@@ -216,7 +216,7 @@ export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
   }, [refreshProfiles]);
 
   return (
-    <CareerOpsContext.Provider
+    <ForgeContext.Provider
       value={{
         twin,
         isHydrating,
@@ -236,14 +236,14 @@ export function CareerOpsProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-    </CareerOpsContext.Provider>
+    </ForgeContext.Provider>
   );
 }
 
-export function useCareerOps() {
-  const ctx = useContext(CareerOpsContext);
+export function useForge() {
+  const ctx = useContext(ForgeContext);
   if (!ctx) {
-    throw new Error("useCareerOps must be used inside CareerOpsProvider");
+    throw new Error("useForge must be used inside ForgeProvider");
   }
   return ctx;
 }

@@ -18,8 +18,8 @@ import {
   Sparkles
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
-import { CareerRecommendation } from "@/types/career-ops";
+import { useForge } from "@/components/providers/forge-provider";
+import { CareerRecommendation } from "@/types/forge";
 import { STAGE_LABELS } from "@/lib/domain/career-engine";
 import {
   generateDeterministicRecommendations,
@@ -48,7 +48,7 @@ const BAND_STYLES: Record<
 
 export default function DiscoverPage() {
   const router = useRouter();
-  const { twin, isHydrating, aiStatus, updateTwin, loadDemoProfile } = useCareerOps();
+  const { twin, isHydrating, aiStatus, updateTwin, loadDemoProfile } = useForge();
 
   const [generatingRecs, setGeneratingRecs] = useState(false);
   const [selectingId, setSelectingId] = useState<string | null>(null);

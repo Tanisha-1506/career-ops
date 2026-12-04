@@ -16,11 +16,11 @@ import {
   Sparkles,
   Sun
 } from "lucide-react";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 
 export default function LandingPage() {
   const router = useRouter();
-  const { twin, theme, toggleTheme, aiStatus, loadDemoProfile } = useCareerOps();
+  const { twin, theme, toggleTheme, aiStatus, loadDemoProfile } = useForge();
   const [loadingPreset, setLoadingPreset] = useState<string | null>(null);
 
   const handleLoadDemo = async (preset: "class10" | "engineering") => {
@@ -47,10 +47,10 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center text-accent-foreground font-bold text-sm">
-              CO
+              FG
             </div>
             <div>
-              <span className="font-semibold tracking-tight text-sm">Career Ops</span>
+              <span className="font-semibold tracking-tight text-sm">Forge</span>
               <span className="hidden md:inline text-xs text-muted ml-2">
                 Personal AI Career Operating System
               </span>
@@ -103,7 +103,7 @@ export default function LandingPage() {
           </h1>
 
           <p className="mt-5 text-base sm:text-lg text-muted max-w-2xl leading-relaxed">
-            Built first for <strong className="text-foreground">Class 10 students</strong> navigating MPC, BiPC, Commerce, Design, and Vocational streams—and adaptable through college—Career Ops pairs a private <strong className="text-foreground">Career Digital Twin</strong> with deterministic dependency checks, What-If Scenario simulation, and grounded Gemini coaching.
+            Built first for <strong className="text-foreground">Class 10 students</strong> navigating MPC, BiPC, Commerce, Design, and Vocational streams—and adaptable through college—Forge pairs a private <strong className="text-foreground">Career Digital Twin</strong> with deterministic dependency checks, What-If Scenario simulation, and grounded Gemini coaching.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">

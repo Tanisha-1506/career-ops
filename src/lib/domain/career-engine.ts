@@ -9,7 +9,7 @@ import {
   OpportunityItem,
   RoadmapMilestone,
   RoadmapProgressMetrics
-} from "@/types/career-ops";
+} from "@/types/forge";
 import { validateRoadmapGraph } from "@/lib/domain/roadmap-validator";
 
 export const STAGE_LABELS: Record<EducationStage, string> = {

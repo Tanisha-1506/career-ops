@@ -20,7 +20,7 @@ import {
   GeneratedRoadmapAISchema
 } from "@/lib/validation/schemas";
 
-describe("CareerOps 2.0 — Security Guardrails & Mocked Gemini AI Reliability Suite", () => {
+describe("Forge — Security Guardrails & Mocked Gemini AI Reliability Suite", () => {
   const originalKey = process.env.GEMINI_API_KEY;
 
   beforeEach(() => {

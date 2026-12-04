@@ -6,7 +6,7 @@ import {
   MentorResponseAI,
   RoadmapRevisionProposal,
   WeeklyActionPlan
-} from "@/types/career-ops";
+} from "@/types/forge";
 import {
   generateDeterministicMentorReply,
   generateDeterministicRecommendations,

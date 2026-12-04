@@ -12,14 +12,14 @@ import {
   Loader2
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 import { simulateCareerScenario } from "@/lib/domain/scenario-lab";
 import { generateDeterministicRevisionProposal } from "@/lib/domain/intelligence";
-import { LearningBudget } from "@/types/career-ops";
+import { LearningBudget } from "@/types/forge";
 
 export default function ScenariosPage() {
   const router = useRouter();
-  const { twin, isHydrating, updateTwin } = useCareerOps();
+  const { twin, isHydrating, updateTwin } = useForge();
 
   const [weeklyHours, setWeeklyHours] = useState<number | null>(null);
   const [pauseWeeks, setPauseWeeks] = useState<number>(0);
@@ -108,7 +108,7 @@ export default function ScenariosPage() {
               Isolated Sandbox — Active Roadmap Untouched
             </div>
             <h1 className="text-2xl font-bold tracking-tight">
-              CareerOps Scenario Lab
+              Forge Scenario Lab
             </h1>
             <p className="text-sm text-muted mt-1">
               Explore hypothetical board-exam pauses, study-hour changes, stream switches, or opportunity prep using transparent deterministic arithmetic.

@@ -1,4 +1,4 @@
-# CareerOps 2.0 — Implementation Plan & Completed Milestones (`docs/IMPLEMENTATION_PLAN.md`)
+# Forge — Implementation Plan & Completed Milestones (`docs/IMPLEMENTATION_PLAN.md`)
 
 ## Phase 1: Read-Only Audit & Defect Reproduction (Completed)
 - [x] Audited repository structure, size (`< 0.7 MB`), branch (`main`), live deployment (`https://career-ops-jakx.vercel.app/`), and competition rules (`< 10 MB`, single branch, max 2 attempts).

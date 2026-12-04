@@ -3,7 +3,7 @@ import {
   CareerRoadmap,
   WeeklyActionPlan,
   WeeklyPlanItem
-} from "@/types/career-ops";
+} from "@/types/forge";
 import { recomputeMilestoneStatuses } from "@/lib/domain/career-engine";
 
 const PRIORITY_RANK: Record<WeeklyPlanItem["priority"], number> = {
@@ -235,7 +235,7 @@ export function generateWeeklyPlanIcs(
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//CareerOps//Weekly Planner 2.0//EN",
+    "PRODID:-//Forge//Weekly Planner 2.0//EN",
     "CALSCALE:GREGORIAN"
   ];
 
@@ -267,14 +267,14 @@ export function generateWeeklyPlanIcs(
     const dtEnd = `${dateCompact}T${pad(endHour)}${pad(endMin)}00`;
 
     const cleanSummary = item.title.replace(/[,;\n\r]/g, " ").slice(0, 140);
-    const cleanDesc = `CareerOps (${careerGoal}) — Priority: ${item.priority}, Est: ${item.hours}h`.replace(
+    const cleanDesc = `Forge (${careerGoal}) — Priority: ${item.priority}, Est: ${item.hours}h`.replace(
       /[,;\n\r]/g,
       " "
     );
 
     lines.push(
       "BEGIN:VEVENT",
-      `UID:careerops-${plan.id}-${i}@careerops.local`,
+      `UID:forge-${plan.id}-${i}@forge.local`,
       `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
       `DTSTART:${dtStart}`,
       `DTEND:${dtEnd}`,

@@ -55,7 +55,7 @@ import {
   setActiveProfileId
 } from "@/lib/db/twin-store";
 
-describe("CareerOps 2.0 — Deterministic Domain, DAG, Scheduler, Scenario Lab & Storage Suite", () => {
+describe("Forge — Deterministic Domain, DAG, Scheduler, Scenario Lab & Storage Suite", () => {
   beforeEach(async () => {
     await clearAllLocalData();
   });
@@ -277,6 +277,7 @@ describe("CareerOps 2.0 — Deterministic Domain, DAG, Scheduler, Scenario Lab &
     const tomorrowCompact = tomorrowIso.replace(/-/g, "");
     const ics = generateWeeklyPlanIcs(plan, "Applied AI", [tomorrowIso]);
     assert.ok(ics.startsWith("BEGIN:VCALENDAR"));
+    assert.ok(ics.includes("PRODID:-//Forge//Weekly Planner 2.0//EN"));
     assert.ok(ics.includes("BEGIN:VEVENT"));
     assert.ok(ics.endsWith("END:VCALENDAR"));
     assert.equal(ics.includes(`DTSTART:${tomorrowCompact}`), false);

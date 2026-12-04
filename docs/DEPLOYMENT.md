@@ -1,4 +1,4 @@
-# CareerOps 2.0 — Deployment & Environment Guide (`docs/DEPLOYMENT.md`)
+# Forge — Deployment & Environment Guide (`docs/DEPLOYMENT.md`)
 
 ## 1. Live Deployment Target
 - **Production URL:** https://career-ops-jakx.vercel.app/
@@ -17,9 +17,9 @@ npm start
 ```
 
 ## 3. Enabling Live Gemini AI on Vercel (`career-ops-jakx.vercel.app`)
-CareerOps works out of the box using its **Deterministic Offline Intelligence Engine** when no API key is configured. To activate live Google Gemini synthesis on Vercel:
+Forge works out of the box using its **Deterministic Offline Intelligence Engine** when no API key is configured. To activate live Google Gemini synthesis on Vercel:
 1. Obtain a free API key from [Google AI Studio](https://aistudio.google.com/apikey).
-2. Open your Vercel Dashboard → Project **`career-ops`** → **Settings → Environment Variables**.
+2. Open your Vercel Dashboard → Project **`career-ops-jakx`** → **Settings → Environment Variables**.
 3. Add (for **Production** and **Preview**):
    - `GEMINI_API_KEY` = `<your_google_ai_studio_key>`
    - `ENABLE_GEMINI_SEARCH_GROUNDING` = `true`

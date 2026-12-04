@@ -1,4 +1,4 @@
-name: CareerOps CI
+name: Forge CI
 
 on:
   push:

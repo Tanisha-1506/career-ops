@@ -1,7 +1,7 @@
-# CareerOps 2.0 — Project Context & Handoff (`docs/CONTEXT.md`)
+# Forge — Project Context & Handoff (`docs/CONTEXT.md`)
 
-**Last Updated:** 2026-12-04 01:56 IST  
-**Product:** CareerOps 2.0 — *Your future. One step ahead.*  
+**Last Updated:** 2026-12-04 06:47 IST  
+**Product:** Forge — *Your future. One step ahead.*  
 **Competition:** PromptWars × Referral Community (Hack2skill) — **Vertical: AI-Powered Career OS**  
 **Public Repository:** https://github.com/Tanisha-1506/career-ops.git (`main` branch only)  
 **Live Vercel URL:** https://career-ops-jakx.vercel.app/

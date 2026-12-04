@@ -2,7 +2,7 @@ import {
   CareerDomain,
   EducationStage,
   KnowledgeRecord
-} from "@/types/career-ops";
+} from "@/types/forge";
 import { KnowledgeRecordSchema } from "@/lib/validation/schemas";
 import { isSafeExternalUrl } from "@/lib/security/guardrails";
 

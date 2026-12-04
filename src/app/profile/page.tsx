@@ -13,13 +13,13 @@ import {
   Upload
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { useCareerOps } from "@/components/providers/career-ops-provider";
+import { useForge } from "@/components/providers/forge-provider";
 import { migrateAndRecoverTwin } from "@/lib/db/twin-store";
 import { STAGE_LABELS } from "@/lib/domain/career-engine";
-import { EducationStage, SkillConfidence } from "@/types/career-ops";
+import { EducationStage, SkillConfidence } from "@/types/forge";
 
 export default function ProfilePage() {
-  const { twin, isHydrating, updateTwin, replaceTwin } = useCareerOps();
+  const { twin, isHydrating, updateTwin, replaceTwin } = useForge();
 
   const [displayName, setDisplayName] = useState("");
   const [stage, setStage] = useState<EducationStage>("class_10");
@@ -114,7 +114,7 @@ export default function ProfilePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `career-ops-twin-${twin.profileId}.json`;
+    a.download = `forge-twin-${twin.profileId}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -149,7 +149,7 @@ export default function ProfilePage() {
               Career Digital Twin 2.0 Inspector
             </h1>
             <p className="text-sm text-muted mt-1">
-              Inspect, edit, export, or verify every record personalising your Career Ops decisions.
+              Inspect, edit, export, or verify every record personalising your Forge decisions.
             </p>
           </div>
 

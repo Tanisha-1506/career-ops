@@ -251,8 +251,9 @@ export async function orchestrateRoadmapGeneration(params: {
   const { assessment, selectedCareer } = params;
   const systemInstruction = `${SHARED_ETHICS_AND_SAFETY_PROMPT}
 SPECIALIST ROLE: Roadmap Architect.
-Design a realistic 2 to 3-phase personalised learning & exploration roadmap for "${sanitizeUntrustedText(selectedCareer.careerName, 120)}" (domain: ${selectedCareer.domain}).
+Design a realistic, comprehensive 4-phase personalised learning, applied practice, proof-of-work capstone, and opportunity-readiness roadmap for "${sanitizeUntrustedText(selectedCareer.careerName, 120)}" (domain: ${selectedCareer.domain}).
 CRITICAL DAG & CONSTRAINT RULES:
+- Include at least 4 progressive phases (Phase 1: Foundations, Phase 2: Applied Practice & Verification, Phase 3: Capstone Proof-of-Work, Phase 4: Opportunity & Next-Stage Readiness).
 - Weekly study availability: ${assessment.weeklyHoursAvailable} hours/week.
 - Learning budget: ${assessment.learningBudget}. Suggest free official documentation/courses/practice if budget is free_only or low_under_2000_inr. Do NOT invent URLs.
 - Every milestone ID and task ID must be strictly unique.

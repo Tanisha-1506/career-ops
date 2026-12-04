@@ -30,7 +30,10 @@ import {
   rejectProposal,
   toggleTaskCompletion
 } from "@/lib/domain/career-engine";
-import { generateDeterministicRevisionProposal } from "@/lib/domain/intelligence";
+import {
+  generateDeterministicRevisionProposal,
+  generateDeterministicRoadmap
+} from "@/lib/domain/intelligence";
 import { buildDeterministicWeeklyPlan } from "@/lib/domain/weekly-scheduler";
 
 export default function RoadmapPage() {
@@ -270,6 +273,47 @@ export default function RoadmapPage() {
     setFeedbackMsg("Proposal declined. Your active roadmap remains unchanged.");
   };
 
+  const handleUpgradeToFourPhases = async () => {
+    if (!roadmap) return;
+    await updateTwin((prev) => {
+      const current = prev.activeRoadmap;
+      if (!current) return prev;
+      const freshFourPhase = generateDeterministicRoadmap(
+        current.careerGoal,
+        prev.assessment,
+        current.domain
+      );
+      const nextVersion = current.version + 1;
+      const promoted = {
+        ...freshFourPhase,
+        version: nextVersion,
+        versionLabel: `v${nextVersion}.0`,
+        weeklyHoursTarget: current.weeklyHoursTarget
+      };
+      const updated = {
+        ...prev,
+        activeRoadmap: promoted,
+        roadmapVersions: [current, ...prev.roadmapVersions],
+        progressEvents: [
+          {
+            id: `evt-4phase-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            type: "proposal_approved" as const,
+            summary: `Upgraded "${current.careerGoal}" to expanded 4-phase domain roadmap (${promoted.versionLabel}); archived ${current.versionLabel}.`
+          },
+          ...prev.progressEvents
+        ]
+      };
+      return {
+        ...updated,
+        weeklyPlan: buildDeterministicWeeklyPlan(updated)
+      };
+    });
+    setFeedbackMsg(
+      "Upgraded to the expanded 4-phase domain roadmap! Your earlier roadmap was archived in History."
+    );
+  };
+
   if (!roadmap) {
     return (
       <AppShell>
@@ -363,6 +407,26 @@ export default function RoadmapPage() {
             )}
           </div>
         </div>
+
+        {roadmap.phases.length < 4 && (
+          <div className="p-4 rounded-xl border border-accent/30 bg-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div>
+              <span className="font-semibold text-foreground">
+                Expanded 4-Phase Domain Roadmap Available:
+              </span>{" "}
+              <span className="text-muted">
+                This profile has an earlier {roadmap.phases.length}-phase roadmap. Upgrade to unlock all 4 progressive phases (Foundations → Applied Labs → Capstone → Opportunity Readiness) while archiving your current version in History.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleUpgradeToFourPhases}
+              className="px-3.5 py-2 rounded-lg bg-accent text-accent-foreground font-semibold shrink-0 hover:opacity-95"
+            >
+              Upgrade to 4 Phases
+            </button>
+          </div>
+        )}
 
         {feedbackMsg && (
           <div

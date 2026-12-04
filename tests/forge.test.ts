@@ -547,5 +547,42 @@ describe("Forge — Deterministic Domain, DAG, Scheduler, Scenario Lab & Storage
       keywords: ["quantum-astrophysics-xyz"]
     });
     assert.equal(noMatch.length, 0);
+
+    // Verify all 10 career divisions generate 4 distinct DAG-valid phases across Class 10 & UG stages
+    const allDomains = [
+      "technology",
+      "engineering",
+      "healthcare_medicine",
+      "commerce_finance",
+      "business_management",
+      "law_policy",
+      "science_research",
+      "design_creative",
+      "arts_humanities",
+      "vocational_skilled"
+    ] as const;
+
+    for (const dom of allDomains) {
+      const ugRoadmap = generateDeterministicRoadmap(
+        `Pathway in ${dom}`,
+        baseTwin.assessment,
+        dom
+      );
+      assert.equal(ugRoadmap.phases.length, 4, `Expected 4 UG phases for ${dom}`);
+      assert.equal(validateRoadmapGraph(ugRoadmap).valid, true);
+      // Verify Phase 3 capstone requires both parallel Phase 2 milestones
+      assert.equal(
+        ugRoadmap.phases[2].milestones[0].prerequisiteMilestoneIds.length,
+        2
+      );
+
+      const c10Roadmap = generateDeterministicRoadmap(
+        `Class 10 ${dom}`,
+        SYNTHETIC_TEST_ASSESSMENTS.class10Explorer,
+        dom
+      );
+      assert.equal(c10Roadmap.phases.length, 4, `Expected 4 Class 10 phases for ${dom}`);
+      assert.equal(validateRoadmapGraph(c10Roadmap).valid, true);
+    }
   });
 });

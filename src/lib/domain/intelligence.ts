@@ -163,6 +163,131 @@ export function generateDeterministicRecommendations(
   };
 }
 
+type DomainBlueprint = {
+  setupFocus: string;
+  methodFocus: string;
+  appliedLabTitle: string;
+  appliedLabTask: string;
+  verificationTitle: string;
+  verificationTask: string;
+  capstoneTitle: string;
+  capstoneArtifact: string;
+  transitionFocus: string;
+};
+
+const DOMAIN_ROADMAP_BLUEPRINTS: Record<CareerRoadmap["domain"], DomainBlueprint> = {
+  technology: {
+    setupFocus: "Programming Environment, Git & Core CS Foundations",
+    methodFocus: "Data Structures, SQL & API Problem Solving",
+    appliedLabTitle: "Applied Service / Data Pipeline Implementation",
+    appliedLabTask: "Build a modular data or API service solving a real public dataset problem",
+    verificationTitle: "Automated Testing, Security & Edge-Case Verification",
+    verificationTask: "Write deterministic unit/integration tests and input validation guards",
+    capstoneTitle: "End-to-End Deployed Software / AI System Capstone",
+    capstoneArtifact: "Public Git repository with architecture docs, tests, and reproducible README",
+    transitionFocus: "Open-Source (GSoC), Hackathon (SIH) & Technical Interview Readiness"
+  },
+  engineering: {
+    setupFocus: "Engineering Mathematics, CAD/Simulation & Physical Principles",
+    methodFocus: "Systems Modelling, Measurement & Design Constraints",
+    appliedLabTitle: "Subsystem Calculation & Simulation Prototype",
+    appliedLabTask: "Model a realistic mechanical, electrical, civil, or embedded subsystem with tolerances",
+    verificationTitle: "Safety Margins, Failure-Mode & Standards Check",
+    verificationTask: "Verify boundary conditions, efficiency losses, and Indian/ISO standard compliance",
+    capstoneTitle: "Documented Engineering Design & Prototype Dossier",
+    capstoneArtifact: "Technical design report with schematics, bill of materials, and test calculations",
+    transitionFocus: "AICTE Internships, Core R&D Labs & Technical Competition Readiness"
+  },
+  healthcare_medicine: {
+    setupFocus: "Human Biology, Clinical Terminology & Scientific Reading",
+    methodFocus: "Biostatistics, Research Ethics & Evidence Appraisal",
+    appliedLabTitle: "Public Health / Clinical Case Literature Synthesis",
+    appliedLabTask: "Analyse an open ICMR / WHO epidemiological or clinical case dataset",
+    verificationTitle: "Bioethics, Patient Empathy & Protocol Verification",
+    verificationTask: "Audit study limitations, sample bias, and ethical consent safeguards",
+    capstoneTitle: "Evidence-Based Health / Allied-Science Review Brief",
+    capstoneArtifact: "Structured clinical/public-health literature brief reviewed against NMC/ICMR guidelines",
+    transitionFocus: "Medical / Allied-Health Entrance, ICMR Fellowships & Lab Readiness"
+  },
+  commerce_finance: {
+    setupFocus: "Accounting Principles, Financial Statements & Macro Basics",
+    methodFocus: "Spreadsheet Financial Modelling & Ratio Diagnostics",
+    appliedLabTitle: "Listed-Company Annual Report & Cash-Flow Analysis",
+    appliedLabTask: "Build a 3-statement diagnostic model from public SEBI/BSE annual filings",
+    verificationTitle: "Risk Sensitivity, Audit Checks & Tax/Regulatory Compliance",
+    verificationTask: "Stress-test downside revenue/margin assumptions and verify accounting notes",
+    capstoneTitle: "Institutional-Style Equity / Credit / Audit Case Memo",
+    capstoneArtifact: "10-page balanced financial analysis memo with explicit valuation risks",
+    transitionFocus: "ICAI / CFA / B.Com FinTech Internships & Finance Case Competitions"
+  },
+  business_management: {
+    setupFocus: "Market Structure, Unit Economics & Structured Communication",
+    methodFocus: "Customer Discovery, Operations Metrics & Funnel Analysis",
+    appliedLabTitle: "Operations & Go-To-Market Diagnostic Teardown",
+    appliedLabTask: "Map supply-chain or product bottlenecks for a real Indian enterprise or MSME",
+    verificationTitle: "Unit-Economics Stress Test & Stakeholder Trade-Off Audit",
+    verificationTask: "Quantify CAC/retention or cost-saving assumptions under conservative scenarios",
+    capstoneTitle: "Actionable Business Strategy & Execution Playbook",
+    capstoneArtifact: "Executive strategy deck + quantitative spreadsheet model with clear KPIs",
+    transitionFocus: "Management Case Challenges, Operations Internships & Product Roles"
+  },
+  law_policy: {
+    setupFocus: "Constitutional Principles, Statutory Reading & Civic Frameworks",
+    methodFocus: "IRAC Case Briefing, Precedent Synthesis & Policy Metrics",
+    appliedLabTitle: "Statutory & Judicial Precedent Comparative Analysis",
+    appliedLabTask: "Draft structured case briefs and map regulatory impacts on citizens or industry",
+    verificationTitle: "Counter-Argument, Administrative Feasibility & Rights Audit",
+    verificationTask: "Evaluate constitutional boundaries, enforcement costs, and unintended consequences",
+    capstoneTitle: "Published Legal Research Note / Public Policy Brief",
+    capstoneArtifact: " Cited policy memorandum or moot-style written submission using primary sources",
+    transitionFocus: "Law Chambers, NITI/RBI Policy Internships & Moot/Essay Fellowships"
+  },
+  science_research: {
+    setupFocus: "Core Scientific Theory, Mathematical Methods & Lab Notebook Habits",
+    methodFocus: "Experimental Design, Reproducible Data Analysis & Plotting",
+    appliedLabTitle: "Open-Data Computational or Experimental Investigation",
+    appliedLabTask: "Reproduce a foundational physics, chemistry, biology, or climate analysis",
+    verificationTitle: "Error Propagation, Null-Hypothesis & Reproducibility Check",
+    verificationTask: "Quantify measurement uncertainty, controls, and statistical significance",
+    capstoneTitle: "Preprint-Style Scientific Investigation Report",
+    capstoneArtifact: "Reproducible research report + data/code notebook ready for faculty feedback",
+    transitionFocus: "DST INSPIRE, IISER/IASc Summer Research Fellowships & Science Camps"
+  },
+  design_creative: {
+    setupFocus: "Visual Hierarchy, Typography, Colour & Observational Sketching",
+    methodFocus: "User Research, Wireframing & Information Architecture",
+    appliedLabTitle: "Real-World Accessibility & Usability Redesign Lab",
+    appliedLabTask: "Redesign a confusing everyday public/student workflow from user interviews",
+    verificationTitle: "WCAG Contrast, Mobile Ergonomics & Critique Iteration",
+    verificationTask: "Test interactive flows with 3 peers and resolve contrast/navigation friction",
+    capstoneTitle: "Multi-Case Design Portfolio & Process Walkthrough",
+    capstoneArtifact: "Process-first case study showing problem framing, iterations, and final system",
+    transitionFocus: "UCEED / NID / D'source Challenges & Product/Communication Internships"
+  },
+  arts_humanities: {
+    setupFocus: "Critical Reading, Historical/Social Context & Primary Archives",
+    methodFocus: "Qualitative Research, Argumentation & Editorial Craft",
+    appliedLabTitle: "Primary-Source Cultural, Social or Media Field Study",
+    appliedLabTask: "Synthesise archival texts, oral histories, or media narratives around a local theme",
+    verificationTitle: "Source Triangulation, Bias Check & Citation Rigour",
+    verificationTask: "Cross-verify claims across independent primary sources and refine prose clarity",
+    capstoneTitle: "Long-Form Research Essay, Documentary Script or Portfolio",
+    capstoneArtifact: "Edited publication-ready essay or multimedia narrative with full bibliography",
+    transitionFocus: "Editorial Fellowships, Social-Sector Research & University Scholarships"
+  },
+  vocational_skilled: {
+    setupFocus: "NSQF Trade Fundamentals, Tools & Workplace Safety Standards",
+    methodFocus: "Technical Blueprints, Diagnostics & Standard Operating Procedures",
+    appliedLabTitle: "Hands-On Fault Diagnosis & Practical Trade Exercise",
+    appliedLabTask: "Complete structured installation, CAD, electronics, or clinical-lab checklists",
+    verificationTitle: "Quality Inspection, Calibration & Safety Compliance",
+    verificationTask: "Verify output tolerances, electrical/equipment safety, and clean documentation",
+    capstoneTitle: "Verified Practical Work-Order & Competency Logbook",
+    capstoneArtifact: "Completed practical build/repair log aligned with Skill India NSQF level criteria",
+    transitionFocus: "Skill India Certifications, NAPS Apprenticeships & Direct Trade Roles"
+  }
+};
+
 export function generateDeterministicRoadmap(
   careerGoal: string,
   assessment: AssessmentData,
@@ -180,12 +305,13 @@ export function generateDeterministicRoadmap(
         r.domain === domain
     ) ?? VERIFIED_KNOWLEDGE_RECORDS[0];
 
+  const bp = DOMAIN_ROADMAP_BLUEPRINTS[domain] ?? DOMAIN_ROADMAP_BLUEPRINTS.science_research;
   const coreSkills = matchedKb.coreSkills;
-  const totalEstHours = isClass10 ? 24 : 44;
+  const totalEstHours = isClass10 ? 38 : 68;
   const weeksNote =
     hrs === 0
       ? "Study Pause Active (0h/week) — timeline paused safely during exams/break; update weekly hours when ready."
-      : `Estimated ~${Math.ceil(totalEstHours / hrs)} weeks at ${hrs}h/week (deterministic pace estimate, not a guarantee).`;
+      : `Estimated ~${Math.ceil(totalEstHours / hrs)} weeks across 4 progressive phases at ${hrs}h/week (deterministic pace estimate, not a guarantee).`;
 
   const raw: CareerRoadmap = {
     id: `roadmap-det-${Date.now()}`,
@@ -201,17 +327,17 @@ export function generateDeterministicRoadmap(
       ? [
           {
             id: "phase-1-curiosity",
-            title: "Phase 1: Low-Stress Subject & Stream Exploration",
+            title: "Phase 1: Subject Discovery & Stream Mapping",
             order: 1,
             summary:
-              "Test real Class 11–12 concepts and daily activities without pressure or paid coaching.",
+              "Explore real Class 11–12 subjects and daily domain concepts calmly using zero-cost official textbooks.",
             milestones: [
               {
                 id: "ms-1-stream-literacy",
-                title: "Subject Reality Check & Stream Mapping",
+                title: "Subject Reality Check & Stream Comparison",
                 description:
-                  "Inspect official NCERT Class 11–12 chapters and map which stream combinations keep your favourite options open.",
-                estimatedHours: 8,
+                  "Inspect official NCERT Class 11–12 chapters and map which stream combinations keep multiple strong doors open.",
+                estimatedHours: 6,
                 prerequisiteMilestoneIds: [],
                 skillOutcomes: [
                   coreSkills[0] ?? "Stream Literacy",
@@ -219,7 +345,7 @@ export function generateDeterministicRoadmap(
                 ],
                 suggestedResources: [
                   {
-                    title: "Official Reference Source",
+                    title: `${matchedKb.title} — Official Reference`,
                     type: "official_portal",
                     cost: "free",
                     url: matchedKb.sourceUrl
@@ -232,29 +358,28 @@ export function generateDeterministicRoadmap(
                   }
                 ],
                 completionCriteria:
-                  "Write a 1-page stream comparison sheet noting 2 subjects you enjoy, 1 doubt, and options kept open.",
+                  "Write a 1-page stream comparison sheet noting 2 subjects you enjoy, 1 open question, and pathways kept open.",
                 status: "available",
                 tasks: [
                   {
                     id: "task-1-1",
-                    title: `Sample 2 introductory chapters related to ${matchedKb.keySubjects.slice(0, 2).join(" & ")}`,
-                    estimatedHours: 3,
+                    title: `Sample 2 introductory chapters in ${matchedKb.keySubjects.slice(0, 2).join(" & ")}`,
+                    estimatedHours: 2.5,
                     priority: "high",
                     completed: false
                   },
                   {
                     id: "task-1-2",
                     title:
-                      "List prerequisites and subject combinations (MPC / BiPC / Commerce / Humanities / Vocational)",
-                    estimatedHours: 2.5,
+                      "Map subject combinations across MPC, BiPC, Commerce, Humanities/Design, and Vocational tracks",
+                    estimatedHours: 2,
                     priority: "medium",
                     completed: false
                   },
                   {
                     id: "task-1-3",
-                    title:
-                      "Discuss your 1-page notes with a school teacher, family member, or mentor",
-                    estimatedHours: 2.5,
+                    title: "Log initial excitement vs doubts in your exploration notebook",
+                    estimatedHours: 1.5,
                     priority: "medium",
                     completed: false
                   }
@@ -262,39 +387,35 @@ export function generateDeterministicRoadmap(
               },
               {
                 id: "ms-2-mini-trial",
-                title: "Hands-On Curiosity Mini-Project",
+                title: `Foundational ${bp.setupFocus.split(",")[0]} Taste-Test`,
                 description:
-                  "Try a small practical activity to verify whether you enjoy doing the work—not just reading about it.",
-                estimatedHours: 9,
+                  "Try beginner exercises to test whether day-to-day problem solving in this stream feels energising.",
+                estimatedHours: 6,
                 prerequisiteMilestoneIds: ["ms-1-stream-literacy"],
-                skillOutcomes: [
-                  coreSkills[1] ?? "Practical Inquiry",
-                  "Self-Reflection"
-                ],
+                skillOutcomes: [coreSkills[1] ?? "Foundational Reasoning"],
                 suggestedResources: [
                   {
-                    title: "Skill India Digital Free Tracks",
+                    title: "Skill India Digital Free Explorer",
                     type: "course",
                     cost: "free",
                     url: "https://www.skillindiadigital.gov.in/"
                   }
                 ],
                 completionCriteria:
-                  "Complete 1 small observation log, diagram, spreadsheet, or beginner script and record what felt engaging vs draining.",
+                  "Complete 3–5 beginner problems, diagrams, or case exercises without external coaching pressure.",
                 status: "locked",
                 tasks: [
                   {
                     id: "task-2-1",
-                    title: `Complete a 4-hour beginner activity applying ${coreSkills[0] ?? "core concepts"}`,
-                    estimatedHours: 4,
+                    title: `Complete a 3-hour beginner exercise in ${coreSkills[0] ?? "core concepts"}`,
+                    estimatedHours: 3,
                     priority: "high",
                     completed: false
                   },
                   {
                     id: "task-2-2",
-                    title:
-                      "Document 3 things you learned and 1 area where you want deeper clarity",
-                    estimatedHours: 5,
+                    title: "Note which parts felt intuitive vs which needed extra foundational review",
+                    estimatedHours: 3,
                     priority: "medium",
                     completed: false
                   }
@@ -303,45 +424,157 @@ export function generateDeterministicRoadmap(
             ]
           },
           {
-            id: "phase-2-readiness",
-            title: "Phase 2: Board Balance & Opportunity Readiness",
+            id: "phase-2-hands-on-trials",
+            title: "Phase 2: Hands-On Activity & Parallel Skill Sampling",
             order: 2,
             summary:
-              "Strengthen Class 10 fundamentals while preparing calmly for scholarships or exhibitions.",
+              "Test both practical creation and real-world observation in parallel before narrowing stream preferences.",
             milestones: [
               {
-                id: "ms-3-next-step-plan",
-                title: "Board-Safe Study Habit & Scholarship Check",
+                id: "ms-3-practical-activity",
+                title: `Mini Hands-On Lab: ${bp.appliedLabTitle}`,
                 description:
-                  "Align weekly exploration with Class 10 board preparation and verified student opportunities.",
+                  "Build a small chart, model, spreadsheet, sketch, or beginner script connected to real life.",
                 estimatedHours: 7,
                 prerequisiteMilestoneIds: ["ms-2-mini-trial"],
-                skillOutcomes: ["Goal Planning", coreSkills[2] ?? "Analytical Clarity"],
+                skillOutcomes: [coreSkills[2] ?? "Applied Curiosity", "Practical Inquiry"],
+                suggestedResources: [],
+                completionCriteria:
+                  "Finish 1 small tangible mini-project using ₹0 school/home tools.",
+                status: "locked",
+                tasks: [
+                  {
+                    id: "task-3-1",
+                    title: `Create a small school-level mini-artifact inspired by: ${bp.appliedLabTask}`,
+                    estimatedHours: 4,
+                    priority: "high",
+                    completed: false
+                  },
+                  {
+                    id: "task-3-2",
+                    title: "Explain how your mini-project works in 5 plain-language bullet points",
+                    estimatedHours: 3,
+                    priority: "medium",
+                    completed: false
+                  }
+                ]
+              },
+              {
+                id: "ms-4-day-in-life-check",
+                title: "Real-World Role & Curriculum Reality Check",
+                description:
+                  "Understand what college degrees, entrance paths, and real professionals actually do in this domain.",
+                estimatedHours: 6,
+                prerequisiteMilestoneIds: ["ms-2-mini-trial"],
+                skillOutcomes: ["Career Reality Awareness", "Critical Questioning"],
+                suggestedResources: [],
+                completionCriteria:
+                  "Compare 2 related career paths (one primary, one backup) that share the same Class 11–12 subjects.",
+                status: "locked",
+                tasks: [
+                  {
+                    id: "task-4-1",
+                    title: "Map 2 distinct careers reachable from this stream so you avoid single-track lock-in",
+                    estimatedHours: 3,
+                    priority: "medium",
+                    completed: false
+                  },
+                  {
+                    id: "task-4-2",
+                    title: "Prepare 3 specific questions to ask a school teacher, parent, or senior student",
+                    estimatedHours: 3,
+                    priority: "medium",
+                    completed: false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            id: "phase-3-reflection-artifact",
+            title: "Phase 3: Exploration Portfolio & Adult/Mentor Review",
+            order: 3,
+            summary:
+              "Combine your hands-on mini-lab and stream research into a clear exploration summary for feedback.",
+            milestones: [
+              {
+                id: "ms-5-exploration-dossier",
+                title: "Stream Exploration Summary & Parent/Teacher Discussion",
+                description:
+                  "Synthesise what you built and learned across Phase 2, then review calmly with trusted adults.",
+                estimatedHours: 6,
+                prerequisiteMilestoneIds: [
+                  "ms-3-practical-activity",
+                  "ms-4-day-in-life-check"
+                ],
+                skillOutcomes: ["Structured Communication", "Evidence-Based Reflection"],
+                suggestedResources: [],
+                completionCriteria:
+                  "Hold a 20-minute review conversation with parents/teachers using your 1-page summary and mini-project.",
+                status: "locked",
+                tasks: [
+                  {
+                    id: "task-5-1",
+                    title: "Compile your mini-project notes, strengths, and honest doubts into a 2-page folder",
+                    estimatedHours: 3.5,
+                    priority: "high",
+                    completed: false
+                  },
+                  {
+                    id: "task-5-2",
+                    title: "Discuss stream options and workload balance with parents or a school teacher",
+                    estimatedHours: 2.5,
+                    priority: "high",
+                    completed: false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            id: "phase-4-readiness",
+            title: "Phase 4: Board-Exam Balance & Student Opportunity Readiness",
+            order: 4,
+            summary:
+              "Protect Class 10/12 board exam performance while bookmarking verified scholarships and science/innovation events.",
+            milestones: [
+              {
+                id: "ms-6-next-step-plan",
+                title: "Board-Safe Schedule & Scholarship/Exhibition Alignment",
+                description:
+                  "Finalise your exam-safe study rhythm (including 0h exam pauses when needed) and check official portals.",
+                estimatedHours: 7,
+                prerequisiteMilestoneIds: ["ms-5-exploration-dossier"],
+                skillOutcomes: ["Goal Planning", "Self-Management"],
                 suggestedResources: [
                   {
                     title: "National Scholarship Portal",
                     type: "official_portal",
                     cost: "free",
                     url: "https://scholarships.gov.in/"
+                  },
+                  {
+                    title: "DST INSPIRE Official Portal",
+                    type: "official_portal",
+                    cost: "free",
+                    url: "https://online-inspire.gov.in/"
                   }
                 ],
                 completionCriteria:
-                  "Finalise your top 2 preferred Class 11 stream options plus a realistic exam-season schedule.",
+                  "Shortlist your top 2 Class 11 stream choices plus 1–2 eligible student scholarships or exhibitions.",
                 status: "locked",
                 tasks: [
                   {
-                    id: "task-3-1",
-                    title:
-                      "Review eligible Class 10/11 scholarships or science camps on official portals",
-                    estimatedHours: 3,
+                    id: "task-6-1",
+                    title: "Check eligible school scholarships/exhibitions (INSPIRE, NCERT, NSP) in Opportunity Radar",
+                    estimatedHours: 3.5,
                     priority: "medium",
                     completed: false
                   },
                   {
-                    id: "task-3-2",
-                    title:
-                      "Review stream trade-offs in Scenario Lab before making Class 11 subject selections",
-                    estimatedHours: 4,
+                    id: "task-6-2",
+                    title: "Simulate board-exam pause weeks in Scenario Lab and lock a stress-free transition plan",
+                    estimatedHours: 3.5,
                     priority: "high",
                     completed: false
                   }
@@ -353,47 +586,47 @@ export function generateDeterministicRoadmap(
       : [
           {
             id: "phase-1-foundations",
-            title: "Phase 1: Core Domain Foundations & Tooling",
+            title: `Phase 1: ${bp.setupFocus}`,
             order: 1,
-            summary: `Build verifiable fluency in ${coreSkills.slice(0, 2).join(" & ")} using zero-cost primary resources.`,
+            summary: `Build verifiable fluency in ${coreSkills.slice(0, 2).join(" & ")} using zero-cost primary documentation and standards.`,
             milestones: [
               {
                 id: "ms-1-core-setup",
-                title: `${coreSkills[0] ?? "Core"} Fundamentals & Structured Workflow`,
-                description: `Establish repeatable fundamentals in ${matchedKb.keySubjects.slice(0, 2).join(" and ")}.`,
-                estimatedHours: 12,
+                title: `${coreSkills[0] ?? "Core"} Setup & Primary Literature Fluency`,
+                description: `Establish repeatable fundamentals across ${matchedKb.keySubjects.slice(0, 2).join(" and ")}.`,
+                estimatedHours: 10,
                 prerequisiteMilestoneIds: [],
                 skillOutcomes: coreSkills.slice(0, 2),
                 suggestedResources: [
                   {
-                    title: `${matchedKb.title} — Official Portal`,
+                    title: `${matchedKb.title} — Official Reference`,
                     type: "official_portal",
                     cost: "free",
                     url: matchedKb.sourceUrl
                   }
                 ],
                 completionCriteria:
-                  "Produce 1 structured repository, analytical memo, or documented exercise set.",
+                  "Complete structured baseline setup and produce 1 verified foundational exercise log.",
                 status: "available",
                 tasks: [
                   {
                     id: "task-1-1",
-                    title: `Set up workspace and review foundational concepts in ${matchedKb.keySubjects[0] ?? "your domain"}`,
-                    estimatedHours: 4,
+                    title: `Configure workspace/reference toolkit and review core concepts in ${matchedKb.keySubjects[0] ?? "your domain"}`,
+                    estimatedHours: 3.5,
                     priority: "high",
                     completed: false
                   },
                   {
                     id: "task-1-2",
-                    title: `Complete structured practice exercises in ${coreSkills[0] ?? "core skill"}`,
-                    estimatedHours: 4,
-                    priority: "medium",
+                    title: `Complete structured foundational drills in ${coreSkills[0] ?? "core methodology"}`,
+                    estimatedHours: 3.5,
+                    priority: "high",
                     completed: false
                   },
                   {
                     id: "task-1-3",
-                    title: "Publish or archive clean notes with self-verification checks",
-                    estimatedHours: 4,
+                    title: "Document baseline notes and self-check rubric",
+                    estimatedHours: 3,
                     priority: "medium",
                     completed: false
                   }
@@ -401,34 +634,27 @@ export function generateDeterministicRoadmap(
               },
               {
                 id: "ms-2-applied-depth",
-                title: `Applied ${coreSkills[1] ?? "Domain"} Analysis`,
+                title: bp.methodFocus,
                 description:
-                  "Apply concepts to realistic datasets, case laws, clinical papers, or design briefs.",
-                estimatedHours: 16,
+                  "Move from passive reading to structured analytical methods, problem decomposition, and domain workflows.",
+                estimatedHours: 10,
                 prerequisiteMilestoneIds: ["ms-1-core-setup"],
-                skillOutcomes: coreSkills.slice(1, 4),
+                skillOutcomes: coreSkills.slice(1, 3),
                 suggestedResources: [],
                 completionCriteria:
-                  "Complete 1 end-to-end case analysis or validated prototype with documented trade-offs.",
+                  "Solve 2 intermediate domain problems end-to-end with documented assumptions.",
                 status: "locked",
                 tasks: [
                   {
                     id: "task-2-1",
-                    title: "Select a real public problem statement or case dataset",
+                    title: `Practice intermediate workflows in ${bp.methodFocus}`,
                     estimatedHours: 5,
                     priority: "high",
                     completed: false
                   },
                   {
                     id: "task-2-2",
-                    title: "Execute analysis/prototype and validate edge cases",
-                    estimatedHours: 6,
-                    priority: "high",
-                    completed: false
-                  },
-                  {
-                    id: "task-2-3",
-                    title: "Write concise technical/domain summary of findings and limitations",
+                    title: "Benchmark your solution against an official reference example or standard",
                     estimatedHours: 5,
                     priority: "medium",
                     completed: false
@@ -438,35 +664,152 @@ export function generateDeterministicRoadmap(
             ]
           },
           {
-            id: "phase-2-portfolio",
-            title: "Phase 2: Verifiable Portfolio & Opportunity Readiness",
+            id: "phase-2-applied-labs",
+            title: "Phase 2: Applied Casework & Rigorous Verification",
             order: 2,
             summary:
-              "Translate demonstrated competencies into internship, fellowship, or competition readiness.",
+              "Execute realistic domain casework while independently verifying quality, ethics, and edge cases.",
             milestones: [
               {
-                id: "ms-3-capstone",
-                title: "Public Capstone Artifact & Peer/Mentor Review",
-                description:
-                  "Package your work into an honest, inspectable portfolio artifact.",
-                estimatedHours: 16,
+                id: "ms-3-domain-casework",
+                title: bp.appliedLabTitle,
+                description: bp.appliedLabTask,
+                estimatedHours: 12,
                 prerequisiteMilestoneIds: ["ms-2-applied-depth"],
-                skillOutcomes: ["Portfolio Delivery", "Domain Communication"],
+                skillOutcomes: [
+                  coreSkills[2] ?? "Applied Execution",
+                  "Problem Structuring"
+                ],
                 suggestedResources: [],
                 completionCriteria:
-                  "Published case study or working project reviewed against target opportunity criteria.",
+                  "Deliver 1 working analytical model, lab study, legal/policy brief, or prototype on real public inputs.",
                 status: "locked",
                 tasks: [
                   {
                     id: "task-3-1",
-                    title: "Assemble end-to-end capstone artifact solving a concrete domain problem",
-                    estimatedHours: 10,
+                    title: bp.appliedLabTask,
+                    estimatedHours: 7,
                     priority: "high",
                     completed: false
                   },
                   {
                     id: "task-3-2",
-                    title: "Cross-check readiness against verified Opportunity Radar listings",
+                    title: "Record methodology, data/source provenance, and key findings",
+                    estimatedHours: 5,
+                    priority: "medium",
+                    completed: false
+                  }
+                ]
+              },
+              {
+                id: "ms-4-verification-rigour",
+                title: bp.verificationTitle,
+                description: bp.verificationTask,
+                estimatedHours: 10,
+                prerequisiteMilestoneIds: ["ms-2-applied-depth"],
+                skillOutcomes: [
+                  coreSkills[3] ?? "Quality & Ethics Verification",
+                  "Critical Review"
+                ],
+                suggestedResources: [],
+                completionCriteria:
+                  "Pass an explicit edge-case, compliance, statistical, or automated test checklist.",
+                status: "locked",
+                tasks: [
+                  {
+                    id: "task-4-1",
+                    title: bp.verificationTask,
+                    estimatedHours: 6,
+                    priority: "high",
+                    completed: false
+                  },
+                  {
+                    id: "task-4-2",
+                    title: "Document failure modes, risks, and honest limitations",
+                    estimatedHours: 4,
+                    priority: "medium",
+                    completed: false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            id: "phase-3-capstone",
+            title: "Phase 3: Verifiable Capstone & Proof of Work",
+            order: 3,
+            summary:
+              "Integrate applied execution and verification rigour into an inspectable flagship artifact.",
+            milestones: [
+              {
+                id: "ms-5-flagship-capstone",
+                title: bp.capstoneTitle,
+                description: `Synthesise Phase 2 work into: ${bp.capstoneArtifact}.`,
+                estimatedHours: 14,
+                prerequisiteMilestoneIds: [
+                  "ms-3-domain-casework",
+                  "ms-4-verification-rigour"
+                ],
+                skillOutcomes: ["Portfolio Delivery", "Domain Synthesis"],
+                suggestedResources: [],
+                completionCriteria: bp.capstoneArtifact,
+                status: "locked",
+                tasks: [
+                  {
+                    id: "task-5-1",
+                    title: `Build and polish flagship proof-of-work: ${bp.capstoneArtifact}`,
+                    estimatedHours: 9,
+                    priority: "high",
+                    completed: false
+                  },
+                  {
+                    id: "task-5-2",
+                    title: "Write a concise executive/technical walkthrough explaining decisions and trade-offs",
+                    estimatedHours: 5,
+                    priority: "high",
+                    completed: false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            id: "phase-4-transition",
+            title: `Phase 4: ${bp.transitionFocus}`,
+            order: 4,
+            summary:
+              "Translate demonstrated competencies into verified scholarships, internships, fellowships, or early-career roles.",
+            milestones: [
+              {
+                id: "ms-6-opportunity-readiness",
+                title: "Opportunity Alignment, Peer Review & Readiness Dossier",
+                description:
+                  "Map milestone-verified competencies directly to eligible listings in Opportunity Radar.",
+                estimatedHours: 12,
+                prerequisiteMilestoneIds: ["ms-5-flagship-capstone"],
+                skillOutcomes: ["Opportunity Readiness", "Professional Communication"],
+                suggestedResources: [
+                  {
+                    title: "National Career & Skill Portal Reference",
+                    type: "official_portal",
+                    cost: "free",
+                    url: "https://www.skillindiadigital.gov.in/"
+                  }
+                ],
+                completionCriteria:
+                  "Complete peer/mentor critique of your capstone and prepare targeted materials for 2 verified opportunities.",
+                status: "locked",
+                tasks: [
+                  {
+                    id: "task-6-1",
+                    title: `Evaluate eligibility and skill gaps for ${bp.transitionFocus} in Opportunity Radar`,
+                    estimatedHours: 6,
+                    priority: "high",
+                    completed: false
+                  },
+                  {
+                    id: "task-6-2",
+                    title: "Incorporate mentor/peer feedback and finalise next-stage application checklist",
                     estimatedHours: 6,
                     priority: "medium",
                     completed: false

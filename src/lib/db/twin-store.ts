@@ -5,6 +5,7 @@ import {
   CareerDigitalTwinSchema
 } from "@/lib/validation/schemas";
 import { createEmptyDigitalTwin } from "@/lib/domain/career-engine";
+import { generateDeterministicRoadmap } from "@/lib/domain/intelligence";
 
 const DB_NAME = "forge-digital-twin-db";
 const DB_VERSION = 2;
@@ -67,10 +68,30 @@ export function migrateAndRecoverTwin(
               verifiedAt: data.updatedAt
             }));
 
+    // Automatically upgrade untouched legacy 2-phase deterministic roadmaps to 4-phase roadmaps
+    let upgradedRoadmap = data.activeRoadmap;
+    if (
+      upgradedRoadmap &&
+      upgradedRoadmap.phases.length < 4 &&
+      upgradedRoadmap.sourceMode !== "live_gemini"
+    ) {
+      const anyTaskCompleted = upgradedRoadmap.phases.some((p) =>
+        p.milestones.some((m) => m.tasks.some((t) => t.completed))
+      );
+      if (!anyTaskCompleted) {
+        upgradedRoadmap = generateDeterministicRoadmap(
+          upgradedRoadmap.careerGoal,
+          data.assessment,
+          upgradedRoadmap.domain
+        );
+      }
+    }
+
     return {
       twin: {
         ...data,
         schemaVersion: 2,
+        activeRoadmap: upgradedRoadmap,
         demonstratedCompetencies: migratedCompetencies
       },
       recoveredFromCorruption: false

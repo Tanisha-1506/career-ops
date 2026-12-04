@@ -250,7 +250,7 @@ export const GeneratedRoadmapAISchema = z.object({
           .max(4)
       })
     )
-    .min(2)
+    .min(4)
     .max(5)
 });
 

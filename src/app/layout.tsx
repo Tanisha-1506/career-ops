@@ -29,7 +29,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script>{THEME_INIT_SCRIPT}</script>
       </head>
       <body className="font-sans min-h-screen bg-background text-foreground antialiased">
         <ForgeProvider>{children}</ForgeProvider>

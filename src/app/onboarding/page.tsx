@@ -841,10 +841,14 @@ export default function OnboardingPage() {
 
                   {followUpQuestions.map((q) => (
                     <div key={q.id}>
-                      <label className="block text-xs font-semibold mb-1">
+                      <label
+                        htmlFor={`followup-${q.id}`}
+                        className="block text-xs font-semibold mb-1"
+                      >
                         {q.question}
                       </label>
                       <input
+                        id={`followup-${q.id}`}
                         type="text"
                         value={followUpAnswers[q.id] ?? ""}
                         onChange={(e) =>
